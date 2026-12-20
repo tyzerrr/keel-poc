@@ -1,0 +1,40 @@
+{
+  "name": "keel-poc-invoice",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.9.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "KEEL_ENV=local pnpm --parallel --filter @poc/api --filter @poc/web dev",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "lint": "keel lint",
+    "lint:fix": "keel lint --fix",
+    "verify": "keel verify",
+    "verify:json": "keel verify --json",
+    "featuremap": "keel featuremap --out featuremap.json",
+    "qa": "keel qa run",
+    "qa:json": "keel qa run --json",
+    "qa:up": "node scripts/qa-env/main.mjs up",
+    "qa:down": "node scripts/qa-env/main.mjs down",
+    "qa:reset": "node scripts/qa-env/main.mjs reset",
+    "e2e": "playwright test --config e2e/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@keel/cli": "link:../keel/packages/cli",
+    "@keel/config": "link:../keel/packages/config",
+    "@keel/e2e": "link:../keel/packages/e2e",
+    "@keel/eslint-plugin": "link:../keel/packages/eslint-plugin",
+    "@ls-lint/ls-lint": "^2.3.2",
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^26.6.12",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}
