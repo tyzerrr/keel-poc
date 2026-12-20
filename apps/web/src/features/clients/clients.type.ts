@@ -102,8 +102,7 @@ export type ClientFormModalProps = {
 };
 
 export type ClientDetailModalState =
-  | { readonly kind: 'closed' }
-  | { readonly kind: 'open'; readonly clientId: ClientId };
+  { readonly kind: 'closed' } | { readonly kind: 'open'; readonly clientId: ClientId };
 
 export type ClientDetailModalProps = {
   readonly state: ClientDetailModalState;
