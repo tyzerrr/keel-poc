@@ -105,6 +105,11 @@
           "kind": "Modal"
         },
         {
+          "testId": "clients.form-reload-btn",
+          "kind": "Button",
+          "label": "最新の内容を読み込む"
+        },
+        {
           "testId": "clients.form-submit-btn",
           "kind": "Button"
         },

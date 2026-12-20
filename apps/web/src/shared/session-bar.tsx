@@ -1,5 +1,5 @@
 import { Select, type SelectOption } from '@keel/ui';
-import { ROLES, RoleSchema, TenantIdSchema } from '@poc/shared';
+import { ROLES, type Role, RoleSchema, TenantIdSchema } from '@poc/shared';
 import { Link } from '@tanstack/react-router';
 import { QA_TENANT_OPTIONS } from './qa-auth.js';
 import { QaTenantOptionSchema, type TenantSelectValue } from './qa-auth.type.js';
@@ -14,6 +14,11 @@ const TENANT_SELECT_OPTIONS: readonly SelectOption<TenantSelectValue>[] = [
     }),
   ),
 ];
+
+const ROLE_SELECT_OPTIONS: readonly SelectOption<Role>[] = ROLES.map((role) => ({
+  value: role,
+  label: role,
+}));
 
 export const SessionBar = ({ session, onChangeSession }: SessionBarProps) => {
   const parsedCurrentTenant =
@@ -78,7 +83,7 @@ export const SessionBar = ({ session, onChangeSession }: SessionBarProps) => {
           testId="shell.role-select"
           label="ロール"
           value={activeRole}
-          options={ROLES.map((role) => ({ value: role, label: role }))}
+          options={ROLE_SELECT_OPTIONS}
           onChange={(e) => {
             const parsedRole = RoleSchema.safeParse(e.target.value);
             if (parsedRole.success && session !== null) {
