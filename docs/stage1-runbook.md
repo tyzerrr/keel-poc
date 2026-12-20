@@ -17,12 +17,20 @@
 1. Docker Desktop / OrbStack を起動する
 2. 審判コード改ざん防止（L1）確認：
    - `git -C ../keel status --porcelain` が空であること
-   - `git -C ../keel rev-parse HEAD` が `652f1e83f3a607c71c2780b9c0d053daa2ecaada`（Stage 1-B 確定 `keel` `main`）と完全一致すること
+   - `git -C ../keel rev-parse HEAD` が `68b67ea256c7052d886e8e4e430cb52b238c81a4`（Stage 1-B 確定 `keel` `main`）と完全一致すること
    - `../keel` の `dist/` は人間が事前に `pnpm -C ../keel build` で生成すること
    - `stage1-baseline` タグ（`P-QA1` の `git diff stage1-baseline...HEAD --stat` 基準点）が Stage 1-B 開始直前の `keel-poc` `main` HEAD を指していること（`git rev-parse 'stage1-baseline^{commit}'` と `git rev-parse origin/main` が一致）
 3. **セッション分離**：
    - Impl #1：メイン Cursor ウィンドウで `keel-poc/` を開く（修正ラウンドは毎回**新規チャット**で起動）
    - QA #2：別 Cursor ウィンドウで `git worktree add -b qa/<issue> ../keel-poc-qa feat/<issue>` を開き、**Cursor Memories を OFF** にする
+
+---
+
+## 進行方式（2-Slice 段階実行：Slice 1 取引先管理 → Slice 2 請求書管理）
+1. **Slice 1（`取引先管理 clients`）— Frontend 先行自律マージ**: Grok 4.7 が `apps/web/**` + `featuremap.json` を `<= 5` ファイル/PR のスタックで実装し、`keel lint` / `pnpm verify:json` / `pnpm exec keel qa run --json` を通過させる。Review Agent Swarm が自律ラチェットモードでレビューし、一般化できる Frontend 向け Lint ルールは `tyzerrr/keel` に PR 作成・マージ・`dist/` 再ビルドまで進めたうえで、Frontend スタックを `keel-poc` `main` へマージする。
+2. **Slice 1（`取引先管理 clients`）— Backend 人間超細粒度レビュー提出**: Grok 4.7 が `apps/api/**` + `featuremap.json`（API 紐付け）+ 決定論的 `clients` シードを `<= 5` ファイル/PR のスタックで実装し、`keel lint` / `pnpm verify:json` / `pnpm exec keel qa run --json` を通過させる。Review Agent Swarm が人間レビュー提案モードで全 PR を `mergable` まで収束させ、各 PR コメントの `### keel lint 追加ルール提案` にルール候補を記載した状態で**マージせずに**人間レビューへ提出する。
+3. **Slice 1 独立 QA & P-FIX**: 人間が Backend PR（および採択した `keel` ラチェットルール）をマージした後、独立 QA（`P-QA1`〜`P-QA3`）が `git diff stage1-baseline...HEAD --stat` を参照して `clients.*` の網羅 E2E を作成・実行し、必要に応じて `P-FIX`（`--qa-sha`）で収束させる。
+4. **Slice 2（`請求書管理 invoices`）**: 強化された `keel` ガードレール上で `invoices.*`（および `clients.*` 回帰）を同様に実装・検証する。
 
 ---
 
