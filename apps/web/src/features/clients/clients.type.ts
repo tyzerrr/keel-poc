@@ -90,19 +90,23 @@ export const ClientListQuerySchema = z
   .readonly();
 export type ClientListQuery = z.infer<typeof ClientListQuerySchema>;
 
-export type ClientFormMode = 'create' | 'edit';
+export type ClientFormModalState =
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'create' }
+  | { readonly kind: 'edit'; readonly client: Client };
 
 export type ClientFormModalProps = {
-  readonly open: boolean;
-  readonly mode: ClientFormMode;
-  readonly client: Client | null;
+  readonly state: ClientFormModalState;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 };
 
+export type ClientDetailModalState =
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'open'; readonly clientId: ClientId };
+
 export type ClientDetailModalProps = {
-  readonly open: boolean;
-  readonly clientId: ClientId | null;
+  readonly state: ClientDetailModalState;
   readonly canMutate: boolean;
   readonly onClose: () => void;
   readonly onEdit: (client: Client) => void;
