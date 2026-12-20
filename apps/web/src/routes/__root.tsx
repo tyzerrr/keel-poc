@@ -36,7 +36,7 @@ const RootShell = () => {
     <div style={{ minHeight: '100vh', background: '#f8fafc', color: '#0f172a' }}>
       <SessionBar session={session} onChangeSession={handleChangeSession} />
       <main style={{ maxWidth: 1080, margin: '0 auto', padding: '24px' }}>
-        <Outlet />
+        <Outlet key={session === null ? 'anonymous' : `${session.tenantId}:${session.role}`} />
       </main>
     </div>
   );

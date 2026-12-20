@@ -1,5 +1,5 @@
 import { Select, type SelectOption } from '@keel/ui';
-import { ROLES, RoleSchema, TenantIdSchema } from '@poc/shared';
+import { ROLES, type Role, RoleSchema, TenantIdSchema } from '@poc/shared';
 import { Link } from '@tanstack/react-router';
 import { QA_TENANT_OPTIONS } from './qa-auth.js';
 import { QaTenantOptionSchema, type TenantSelectValue } from './qa-auth.type.js';
@@ -14,6 +14,11 @@ const TENANT_SELECT_OPTIONS: readonly SelectOption<TenantSelectValue>[] = [
     }),
   ),
 ];
+
+const ROLE_SELECT_OPTIONS: readonly SelectOption<Role>[] = ROLES.map((role) => ({
+  value: role,
+  label: role,
+}));
 
 export const SessionBar = ({ session, onChangeSession }: SessionBarProps) => {
   const parsedCurrentTenant =
@@ -37,6 +42,22 @@ export const SessionBar = ({ session, onChangeSession }: SessionBarProps) => {
         <Link to="/" style={{ fontWeight: 700, textDecoration: 'none', color: '#0f172a' }}>
           PoC Invoice
         </Link>
+        <nav style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Link
+            to="/"
+            data-testid="shell.nav-home"
+            style={{ textDecoration: 'none', color: '#0f172a' }}
+          >
+            ホーム
+          </Link>
+          <Link
+            to="/clients"
+            data-testid="shell.nav-clients"
+            style={{ textDecoration: 'none', color: '#0f172a' }}
+          >
+            取引先一覧
+          </Link>
+        </nav>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <Select
@@ -62,7 +83,7 @@ export const SessionBar = ({ session, onChangeSession }: SessionBarProps) => {
           testId="shell.role-select"
           label="ロール"
           value={activeRole}
-          options={ROLES.map((role) => ({ value: role, label: role }))}
+          options={ROLE_SELECT_OPTIONS}
           onChange={(e) => {
             const parsedRole = RoleSchema.safeParse(e.target.value);
             if (parsedRole.success && session !== null) {
