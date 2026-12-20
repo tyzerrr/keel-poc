@@ -11,19 +11,19 @@ const parseDateTimeValue = (value: string) =>
   );
 
 export const ClientDetailModal = ({
-  open,
-  clientId,
+  state,
   canMutate,
   onClose,
   onEdit,
   onDeleted,
 }: ClientDetailModalProps) => {
   const queryClient = useQueryClient();
+  const open = state.kind === 'open';
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const detailQuery = useQuery({
-    queryKey: ['clients', 'detail', clientId],
-    queryFn: open && clientId !== null ? async () => fetchClientById(clientId) : skipToken,
+    queryKey: ['clients', 'detail', state.kind === 'open' ? state.clientId : null],
+    queryFn: state.kind === 'open' ? async () => fetchClientById(state.clientId) : skipToken,
   });
 
   const deleteMutation = useAppMutation({

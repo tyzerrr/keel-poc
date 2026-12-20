@@ -1,4 +1,4 @@
-import { Button, Modal, TextField, useAppMutation } from '@keel/ui';
+import { type ApiError, Button, Modal, TextField, useAppMutation } from '@keel/ui';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { createClient, fetchClientById, updateClient } from '../api.js';
@@ -34,28 +34,42 @@ const describeEmailError = (value: string): string | undefined => {
     : 'メールアドレスの形式が正しくありません';
 };
 
-export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: ClientFormModalProps) => {
+const describeApiError = (error: ApiError): string => {
+  if (error.kind === 'ApiError' && error.code === 'UNAUTHENTICATED') {
+    return '認証が必要です';
+  }
+  switch (error.kind) {
+    case 'ApiError':
+      return error.message;
+    case 'UnexpectedResponse':
+      return `HTTP ${error.status}`;
+    case 'NetworkError':
+      return 'ネットワークエラー';
+  }
+};
+
+export const ClientFormModal = ({ state, onClose, onSaved }: ClientFormModalProps) => {
   const queryClient = useQueryClient();
+  const open = state.kind !== 'closed';
   const [companyName, setCompanyName] = useState(
-    mode === 'edit' && client !== null ? client.companyName : '',
+    state.kind === 'edit' ? state.client.companyName : '',
   );
   const [contactName, setContactName] = useState(
-    mode === 'edit' && client !== null ? client.contactName : '',
+    state.kind === 'edit' ? state.client.contactName : '',
   );
-  const [email, setEmail] = useState(mode === 'edit' && client !== null ? client.email : '');
+  const [email, setEmail] = useState(state.kind === 'edit' ? state.client.email : '');
   const [baseVersion, setBaseVersion] = useState<ClientVersion | null>(
-    mode === 'edit' && client !== null ? client.version : null,
+    state.kind === 'edit' ? state.client.version : null,
   );
   const [companyNameError, setCompanyNameError] = useState<string | undefined>(undefined);
   const [contactNameError, setContactNameError] = useState<string | undefined>(undefined);
   const [emailError, setEmailError] = useState<string | undefined>(undefined);
+  const [reloadErrorMessage, setReloadErrorMessage] = useState<string | undefined>(undefined);
+  const [conflictDismissed, setConflictDismissed] = useState(false);
 
   const detailQuery = useQuery({
-    queryKey: ['clients', 'detail', client?.id ?? null],
-    queryFn:
-      open && mode === 'edit' && client !== null
-        ? async () => fetchClientById(client.id)
-        : skipToken,
+    queryKey: ['clients', 'detail', state.kind === 'edit' ? state.client.id : null],
+    queryFn: state.kind === 'edit' ? async () => fetchClientById(state.client.id) : skipToken,
   });
 
   const createMutation = useAppMutation({
@@ -79,9 +93,10 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
     },
   });
 
-  const activeMutation = mode === 'create' ? createMutation : updateMutation;
+  const activeMutation = state.kind === 'create' ? createMutation : updateMutation;
   const pending = activeMutation.state.kind === 'pending';
   const conflictMessage =
+    !conflictDismissed &&
     activeMutation.state.kind === 'error' &&
     activeMutation.state.error.kind === 'ApiError' &&
     activeMutation.state.error.code === 'ABORTED'
@@ -99,26 +114,34 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
     updateMutation.clearFieldErrors();
   };
 
-  const handleReloadLatest = () => {
-    void detailQuery.refetch().then((result) => {
-      const latest = result.data;
-      if (latest === undefined) {
-        return;
-      }
-      const latestClient = latest.match(
-        (value) => value,
-        () => null,
-      );
-      if (latestClient !== null) {
-        applyLatestClient(latestClient);
-      }
-    });
+  const resetSubmitAlerts = () => {
+    setReloadErrorMessage(undefined);
+    setConflictDismissed(false);
+  };
+
+  const handleReloadLatest = async () => {
+    const result = await detailQuery.refetch();
+    if (result.data === undefined) {
+      setReloadErrorMessage('最新の内容を読み込めませんでした');
+      return;
+    }
+    result.data.match(
+      (latest) => {
+        applyLatestClient(latest);
+        setReloadErrorMessage(undefined);
+        setConflictDismissed(true);
+      },
+      (error) => {
+        setReloadErrorMessage(describeApiError(error));
+      },
+    );
   };
 
   const handleClose = () => {
     setCompanyNameError(undefined);
     setContactNameError(undefined);
     setEmailError(undefined);
+    resetSubmitAlerts();
     createMutation.clearFieldErrors();
     updateMutation.clearFieldErrors();
     onClose();
@@ -138,19 +161,20 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
     ) {
       return;
     }
-    if (mode === 'create') {
+    if (state.kind === 'create') {
       const parsed = CreateClientInputSchema.safeParse({ companyName, contactName, email });
       if (!parsed.success) {
         return;
       }
+      resetSubmitAlerts();
       createMutation.mutate(parsed.data);
       return;
     }
-    if (client === null) {
+    if (state.kind !== 'edit') {
       return;
     }
     const parsed = UpdateClientInputSchema.safeParse({
-      version: baseVersion ?? client.version,
+      version: baseVersion ?? state.client.version,
       companyName,
       contactName,
       email,
@@ -158,23 +182,31 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
     if (!parsed.success) {
       return;
     }
-    updateMutation.mutate({ id: client.id, input: parsed.data });
+    resetSubmitAlerts();
+    updateMutation.mutate({ id: state.client.id, input: parsed.data });
   };
 
   return (
     <Modal
       testId="clients.form-modal"
       open={open}
-      title={mode === 'create' ? '取引先を登録' : '取引先を編集'}
+      title={state.kind === 'create' ? '取引先を登録' : '取引先を編集'}
       onClose={handleClose}
     >
       <div style={{ display: 'grid', gap: 16 }}>
-        {conflictMessage !== undefined ? (
+        {conflictMessage !== undefined || reloadErrorMessage !== undefined ? (
           <div style={{ display: 'grid', gap: 8 }}>
-            <p role="alert" data-testid="clients.form-conflict">
-              {conflictMessage}
-            </p>
-            {mode === 'edit' ? (
+            {conflictMessage !== undefined ? (
+              <p role="alert" data-testid="clients.form-conflict">
+                {conflictMessage}
+              </p>
+            ) : null}
+            {reloadErrorMessage !== undefined ? (
+              <p role="alert" data-testid="clients.form-reload-error">
+                {reloadErrorMessage}
+              </p>
+            ) : null}
+            {state.kind === 'edit' && conflictMessage !== undefined ? (
               <Button
                 testId="clients.form-reload-btn"
                 variant="secondary"
@@ -213,7 +245,7 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
             キャンセル
           </Button>
           <Button testId="clients.form-submit-btn" loading={pending} onClick={handleSubmit}>
-            {mode === 'create' ? '登録' : '保存'}
+            {state.kind === 'create' ? '登録' : '保存'}
           </Button>
         </div>
       </div>

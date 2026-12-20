@@ -4,9 +4,8 @@ import { keepPreviousData, skipToken, useQuery, useQueryClient } from '@tanstack
 import { useState } from 'react';
 import { fetchClients, fetchCurrentSessionMe } from '../api.js';
 import {
-  type Client,
-  type ClientFormMode,
-  type ClientId,
+  type ClientDetailModalState,
+  type ClientFormModalState,
   ClientListQuerySchema,
   ClientSearchQuerySchema,
 } from '../clients.type.js';
@@ -46,11 +45,8 @@ export const ClientsPage = () => {
   const [draftQuery, setDraftQuery] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
   const [searchError, setSearchError] = useState<string | undefined>(undefined);
-  const [formOpen, setFormOpen] = useState(false);
-  const [formMode, setFormMode] = useState<ClientFormMode>('create');
-  const [editingClient, setEditingClient] = useState<Client | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [detailClientId, setDetailClientId] = useState<ClientId | null>(null);
+  const [formState, setFormState] = useState<ClientFormModalState>({ kind: 'closed' });
+  const [detailState, setDetailState] = useState<ClientDetailModalState>({ kind: 'closed' });
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -149,9 +145,7 @@ export const ClientsPage = () => {
           <Button
             testId="clients.create-btn"
             onClick={() => {
-              setFormMode('create');
-              setEditingClient(null);
-              setFormOpen(true);
+              setFormState({ kind: 'create' });
             }}
           >
             取引先を登録
@@ -236,8 +230,7 @@ export const ClientsPage = () => {
                       testId="clients.row-detail-btn"
                       variant="secondary"
                       onClick={() => {
-                        setDetailClientId(row.id);
-                        setDetailOpen(true);
+                        setDetailState({ kind: 'open', clientId: row.id });
                       }}
                     >
                       詳細
@@ -257,30 +250,27 @@ export const ClientsPage = () => {
         </>
       ) : null}
       <ClientFormModal
-        key={formOpen ? `form-${formMode}-${editingClient?.id ?? 'create'}` : 'form-closed'}
-        open={formOpen}
-        mode={formMode}
-        client={editingClient}
-        onClose={() => setFormOpen(false)}
+        key={
+          formState.kind === 'edit' ? `form-edit-${formState.client.id}` : `form-${formState.kind}`
+        }
+        state={formState}
+        onClose={() => setFormState({ kind: 'closed' })}
         onSaved={() => {
-          setFormOpen(false);
+          setFormState({ kind: 'closed' });
           refreshClients();
         }}
       />
       <ClientDetailModal
-        key={detailOpen ? `detail-${detailClientId ?? 'none'}` : 'detail-closed'}
-        open={detailOpen}
-        clientId={detailClientId}
+        key={detailState.kind === 'open' ? `detail-${detailState.clientId}` : 'detail-closed'}
+        state={detailState}
         canMutate={canMutate}
-        onClose={() => setDetailOpen(false)}
+        onClose={() => setDetailState({ kind: 'closed' })}
         onEdit={(client) => {
-          setDetailOpen(false);
-          setFormMode('edit');
-          setEditingClient(client);
-          setFormOpen(true);
+          setDetailState({ kind: 'closed' });
+          setFormState({ kind: 'edit', client });
         }}
         onDeleted={() => {
-          setDetailOpen(false);
+          setDetailState({ kind: 'closed' });
           if (listed !== null && listed.items.length <= 1 && page > 1) {
             setPage(page - 1);
           }
