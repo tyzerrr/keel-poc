@@ -1,0 +1,7 @@
+{
+  "roles": ["admin", "accounting", "viewer"],
+  "qa": {
+    "backend": "docker",
+    "webPort": 4174
+  }
+}
