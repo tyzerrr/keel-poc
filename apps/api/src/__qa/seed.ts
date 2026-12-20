@@ -22,6 +22,7 @@ import {
   type TenantId,
   type UserId,
   validate,
+  validateSeedManifest,
 } from '@keel/runtime';
 import type { Role } from '@poc/shared';
 import { sql } from 'drizzle-orm';
@@ -145,20 +146,33 @@ const buildDefaultManifest = (): Result<PocSeedManifest, InternalError> =>
     }),
     buildCounts({ active: PAGINATED_ACTIVE_COUNT, softDeleted: 1 }),
     buildCounts({ active: TENANT_B_ACTIVE_COUNT, softDeleted: 0 }),
-  ]).map(([scenario, epoch, tenants, primaryA, archivedA, primaryB, countsA, countsB]) => ({
-    schemaVersion: 1,
-    scenario,
-    epoch,
-    tenants,
-    entities: {
-      'tenant-a': { samples: { primary: primaryA, archived: archivedA } },
-      'tenant-b': { samples: { primary: primaryB } },
-    },
-    counts: {
-      'tenant-a': { samples: countsA },
-      'tenant-b': { samples: countsB },
-    },
-  }));
+  ])
+    .map(
+      ([
+        scenario,
+        epoch,
+        tenants,
+        primaryA,
+        archivedA,
+        primaryB,
+        countsA,
+        countsB,
+      ]): PocSeedManifest => ({
+        schemaVersion: 1,
+        scenario,
+        epoch,
+        tenants,
+        entities: {
+          'tenant-a': { samples: { primary: primaryA, archived: archivedA } },
+          'tenant-b': { samples: { primary: primaryB } },
+        },
+        counts: {
+          'tenant-a': { samples: countsA },
+          'tenant-b': { samples: countsB },
+        },
+      }),
+    )
+    .andThen((manifest) => validateSeedManifest(manifest).mapErr(newInternalError));
 
 const buildEmptyManifest = (): Result<PocSeedManifest, InternalError> =>
   Result.combine([
@@ -166,20 +180,24 @@ const buildEmptyManifest = (): Result<PocSeedManifest, InternalError> =>
     parseRequiredEpoch(DEFAULT_EPOCH),
     buildTenants(),
     buildCounts({ active: 0, softDeleted: 0 }),
-  ]).map(([scenario, epoch, tenants, zeroCounts]) => ({
-    schemaVersion: 1,
-    scenario,
-    epoch,
-    tenants,
-    entities: {
-      'tenant-a': { samples: {} },
-      'tenant-b': { samples: {} },
-    },
-    counts: {
-      'tenant-a': { samples: zeroCounts },
-      'tenant-b': { samples: zeroCounts },
-    },
-  }));
+  ])
+    .map(
+      ([scenario, epoch, tenants, zeroCounts]): PocSeedManifest => ({
+        schemaVersion: 1,
+        scenario,
+        epoch,
+        tenants,
+        entities: {
+          'tenant-a': { samples: {} },
+          'tenant-b': { samples: {} },
+        },
+        counts: {
+          'tenant-a': { samples: zeroCounts },
+          'tenant-b': { samples: zeroCounts },
+        },
+      }),
+    )
+    .andThen((manifest) => validateSeedManifest(manifest).mapErr(newInternalError));
 
 export const createSeedRegistry = (
   db: SeedDatabase,
