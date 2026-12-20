@@ -16,3 +16,4 @@
 3. **ガードレールを迂回しない**：Lint / 型エラーを `@ts-ignore`・`eslint-disable`・`as`・`throw`・設定変更で回避しない。すべて構造とコードで解決する。
 4. **完了条件**：`pnpm featuremap`、`pnpm verify`、`pnpm qa:json` をすべて exit 0 で通過させてから報告する。
 5. **QA テスト改変禁止**：独立 QA Agent が確定した `e2e/**` やルート `package.json` の `scripts`・`pnpm.*`・`@keel/*` 指定を変更・弱体化せず、アプリ側のバグを直す。仕様矛盾がある場合はテストを編集せず `DISPUTE` を出力して停止する。
+6. **ベースライン回帰契約を維持する**：シェル／スモークのアンカー（`shell.tenant-select`・`shell.role-select`・`home.health-status`）と `default` シードシナリオは凍結済み `e2e/smoke.spec.ts` の回帰契約、`apps/api/src/__qa/seed.ts` の `default`・`empty` 両シードシナリオは `apps/api/src/__qa/seed.test.ts`（および `@keel/runtime` の `validateSeedManifest`）の回帰契約の一部である。取引先・請求書の機能やシードシナリオを追加しても、これらを削除・改名せず、動作する状態のまま共存させる。
