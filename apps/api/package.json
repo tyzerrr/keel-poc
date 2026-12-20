@@ -7,9 +7,14 @@
     "node": ">=26"
   },
   "scripts": {
+    "dev": "tsx watch src/qa-main.ts",
+    "qa:start": "tsx src/qa-main.ts",
+    "start": "tsx src/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:push": "drizzle-kit push --force"
+    "openapi:check": "tsx src/openapi-check.ts",
+    "db:push": "drizzle-kit push --force",
+    "db:seed": "tsx src/__qa/main.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.14.4",
