@@ -1,3 +1,4 @@
+import { validateSeedManifest } from '@keel/runtime';
 import type { SQL } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { parseDatabaseUrl } from '../adapter/infrastructure/db/client.js';
@@ -68,6 +69,8 @@ describe('createSeedRegistry', () => {
     const manifest = (await registry.run('default'))._unsafeUnwrap();
 
     expect(PocSeedManifestSchema.safeParse(manifest).success).toBe(true);
+    expect(validateSeedManifest(manifest)._unsafeUnwrap()).toEqual(manifest);
+    expect(registry.names).toEqual(['default', 'empty']);
     expect(executed).toHaveLength(2);
     expect(executed[1]).toBe(
       'TRUNCATE TABLE "public"."invoices", "public"."clients" RESTART IDENTITY CASCADE',
@@ -78,6 +81,9 @@ describe('createSeedRegistry', () => {
     expect(manifest.entities['tenant-a'].samples['primary']?.state).toBe('active');
     expect(manifest.entities['tenant-a'].samples['archived']?.state).toBe('softDeleted');
     expect(manifest.counts['tenant-a'].samples).toEqual({ active: 21, softDeleted: 1 });
+    expect(manifest.counts['tenant-b'].samples).toEqual({ active: 3, softDeleted: 0 });
+    expect(manifest.entities['tenant-b'].samples['primary']?.version).toBe(2);
+    expect(manifest.entities['tenant-b'].samples['primary']?.label).toContain('cnryb7f4k2');
   });
 
   it('対象テーブルが 0 件のときは TRUNCATE を実行せずに完了する', async () => {
@@ -87,6 +93,7 @@ describe('createSeedRegistry', () => {
     const manifest = (await registry.run('empty'))._unsafeUnwrap();
 
     expect(executed).toHaveLength(1);
+    expect(validateSeedManifest(manifest)._unsafeUnwrap()).toEqual(manifest);
     expect(manifest.counts['tenant-a'].samples).toEqual({ active: 0, softDeleted: 0 });
   });
 
