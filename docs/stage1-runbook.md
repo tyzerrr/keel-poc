@@ -17,7 +17,7 @@
 1. Docker Desktop / OrbStack を起動する
 2. 審判コード改ざん防止（L1）確認：
    - `git -C ../keel status --porcelain` が空であること
-   - `git -C ../keel rev-parse HEAD` が `66cdef680fa278620954699369513e0f29f1b0d7`（Stage 1-B 確定 `keel` `main`）と完全一致すること
+   - `git -C ../keel rev-parse HEAD` が `e8d985ed1e0d59afc956ef58f5c6fdbb5cbaf74e`（Stage 1-B 確定 `keel` `main`）と完全一致すること
    - `../keel` の `dist/` は人間が事前に `pnpm -C ../keel build` で生成すること
    - `stage1-baseline` タグ（`P-QA1` の `git diff stage1-baseline...HEAD --stat` 基準点）が Stage 1-B 開始直前の `keel-poc` `main` HEAD を指していること（`git rev-parse 'stage1-baseline^{commit}'` と `git rev-parse origin/main` が一致）
 3. **セッション分離**：
