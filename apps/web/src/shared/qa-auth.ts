@@ -41,6 +41,13 @@ const writeCookie = (name: string, value: string): void => {
   document.cookie = `${name}=${encodeURIComponent(value)}; path=/; SameSite=Lax`;
 };
 
+const expireCookie = (name: string): void => {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  document.cookie = `${name}=; path=/; Max-Age=0; SameSite=Lax`;
+};
+
 export const getCurrentSession = (): Session | null => {
   const tenantId = readCookie('keel_qa_tenant');
   const role = readCookie('keel_qa_role');
@@ -74,6 +81,12 @@ export const setCurrentSession = (next: {
   writeCookie('keel_qa_role', parsed.data.role);
   writeCookie('keel_qa_user', parsed.data.userId);
   return parsed.data;
+};
+
+export const clearCurrentSession = (): void => {
+  expireCookie('keel_qa_tenant');
+  expireCookie('keel_qa_role');
+  expireCookie('keel_qa_user');
 };
 
 const setHeaderSafe = Result.fromThrowable(

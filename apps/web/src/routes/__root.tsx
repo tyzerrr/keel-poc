@@ -1,8 +1,9 @@
 import { createKeelQueryClient, ToastProvider } from '@keel/ui';
+import type { Session } from '@poc/shared';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { createRootRoute, Outlet } from '@tanstack/react-router';
 import { useState } from 'react';
-import { getCurrentSession, setCurrentSession } from '../shared/qa-auth.js';
+import { clearCurrentSession, getCurrentSession, setCurrentSession } from '../shared/qa-auth.js';
 import { SessionBar } from '../shared/session-bar.js';
 import type { SessionChangePayload } from '../shared/session-bar.type.js';
 
@@ -12,14 +13,23 @@ const RootShell = () => {
   const [session, setSession] = useState(() => getCurrentSession());
   const qc = useQueryClient();
 
-  const handleChangeSession = (next: SessionChangePayload) => {
+  const applySession = (updated: Session | null) => {
+    setSession(updated);
+    qc.removeQueries({ type: 'inactive' });
+    void qc.resetQueries();
+  };
+
+  const handleChangeSession = (next: SessionChangePayload | null) => {
+    if (next === null) {
+      clearCurrentSession();
+      applySession(null);
+      return;
+    }
     const updated = setCurrentSession(next);
     if (updated === null) {
       return;
     }
-    setSession(updated);
-    qc.removeQueries({ type: 'inactive' });
-    void qc.resetQueries();
+    applySession(updated);
   };
 
   return (

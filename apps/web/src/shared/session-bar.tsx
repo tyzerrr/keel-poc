@@ -45,6 +45,10 @@ export const SessionBar = ({ session, onChangeSession }: SessionBarProps) => {
           value={activeTenant}
           options={TENANT_SELECT_OPTIONS}
           onChange={(e) => {
+            if (e.target.value === '') {
+              onChangeSession(null);
+              return;
+            }
             const parsedTenant = TenantIdSchema.safeParse(e.target.value);
             if (parsedTenant.success) {
               onChangeSession({

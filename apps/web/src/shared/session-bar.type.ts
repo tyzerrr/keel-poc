@@ -7,5 +7,5 @@ export type SessionChangePayload = {
 
 export type SessionBarProps = {
   readonly session: Session | null;
-  readonly onChangeSession: (next: SessionChangePayload) => void;
+  readonly onChangeSession: (next: SessionChangePayload | null) => void;
 };
