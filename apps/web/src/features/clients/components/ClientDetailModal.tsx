@@ -1,13 +1,5 @@
-import {
-  Button,
-  DateTime,
-  Modal,
-  newNetworkError,
-  parseIsoDateTime,
-  useAppMutation,
-} from '@keel/ui';
-import { useQuery } from '@tanstack/react-query';
-import { errAsync } from 'neverthrow';
+import { Button, DateTime, Modal, parseIsoDateTime, useAppMutation } from '@keel/ui';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { deleteClient, fetchClientById } from '../api.js';
 import type { Client, ClientDetailModalProps } from '../clients.type.js';
@@ -26,17 +18,12 @@ export const ClientDetailModal = ({
   onEdit,
   onDeleted,
 }: ClientDetailModalProps) => {
+  const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const detailQuery = useQuery({
     queryKey: ['clients', 'detail', clientId],
-    queryFn: async () => {
-      if (clientId === null) {
-        return errAsync(newNetworkError());
-      }
-      return fetchClientById(clientId);
-    },
-    enabled: open && clientId !== null,
+    queryFn: open && clientId !== null ? async () => fetchClientById(clientId) : skipToken,
   });
 
   const deleteMutation = useAppMutation({
@@ -44,6 +31,12 @@ export const ClientDetailModal = ({
     successMessage: '取引先を削除しました',
     onSuccess: () => {
       onDeleted();
+    },
+    onError: (error) => {
+      if (error.kind === 'ApiError' && error.code === 'ABORTED') {
+        setConfirmingDelete(false);
+        void queryClient.invalidateQueries({ queryKey: ['clients'] });
+      }
     },
   });
 
@@ -58,7 +51,7 @@ export const ClientDetailModal = ({
   const conflictMessage =
     deleteMutation.state.kind === 'error' &&
     deleteMutation.state.error.kind === 'ApiError' &&
-    (deleteMutation.state.error.status === 409 || deleteMutation.state.error.code === 'ABORTED')
+    deleteMutation.state.error.code === 'ABORTED'
       ? deleteMutation.state.error.message
       : undefined;
 

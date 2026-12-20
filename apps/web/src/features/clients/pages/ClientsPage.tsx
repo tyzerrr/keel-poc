@@ -1,15 +1,6 @@
 import { DEFAULT_PAGE_LIMIT, type PageNumber } from '@keel/runtime/pagination';
-import {
-  type ApiError,
-  Button,
-  DateTime,
-  newNetworkError,
-  parseIsoDateTime,
-  Table,
-  TextField,
-} from '@keel/ui';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { errAsync } from 'neverthrow';
+import { type ApiError, Button, DateTime, parseIsoDateTime, Table, TextField } from '@keel/ui';
+import { keepPreviousData, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchClients, fetchCurrentSessionMe } from '../api.js';
 import {
@@ -23,7 +14,7 @@ import { ClientDetailModal } from '../components/ClientDetailModal.js';
 import { ClientFormModal } from '../components/ClientFormModal.js';
 
 const describeApiError = (error: ApiError): string => {
-  if (error.kind === 'ApiError' && error.status === 401) {
+  if (error.kind === 'ApiError' && error.code === 'UNAUTHENTICATED') {
     return '認証が必要です';
   }
   switch (error.kind) {
@@ -82,20 +73,14 @@ export const ClientsPage = () => {
           (error) => describeApiError(error),
         );
 
+  const parsedListQuery = parseListQuery(page, appliedQuery);
   const clientsQuery = useQuery({
     queryKey: ['clients', page, appliedQuery],
-    queryFn: async () => {
-      const parsed = parseListQuery(page, appliedQuery);
-      if (parsed.success) {
-        return fetchClients(parsed.data);
-      }
-      const fallback = parseListQuery(1, '');
-      if (fallback.success) {
-        return fetchClients(fallback.data);
-      }
-      return errAsync(newNetworkError());
-    },
-    enabled: meError === undefined && !meQuery.isPending,
+    queryFn:
+      sessionRole !== null && parsedListQuery.success
+        ? async () => fetchClients(parsedListQuery.data)
+        : skipToken,
+    placeholderData: keepPreviousData,
   });
 
   const refreshClients = () => {
@@ -296,6 +281,9 @@ export const ClientsPage = () => {
         }}
         onDeleted={() => {
           setDetailOpen(false);
+          if (listed !== null && listed.items.length <= 1 && page > 1) {
+            setPage(page - 1);
+          }
           refreshClients();
         }}
       />

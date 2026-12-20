@@ -1,9 +1,13 @@
 import { Button, Modal, TextField, useAppMutation } from '@keel/ui';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { createClient, updateClient } from '../api.js';
+import { createClient, fetchClientById, updateClient } from '../api.js';
 import {
+  type Client,
   ClientEmailSchema,
   type ClientFormModalProps,
+  type ClientId,
+  type ClientVersion,
   CompanyNameSchema,
   ContactNameSchema,
   CreateClientInputSchema,
@@ -31,6 +35,7 @@ const describeEmailError = (value: string): string | undefined => {
 };
 
 export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: ClientFormModalProps) => {
+  const queryClient = useQueryClient();
   const [companyName, setCompanyName] = useState(
     mode === 'edit' && client !== null ? client.companyName : '',
   );
@@ -38,9 +43,20 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
     mode === 'edit' && client !== null ? client.contactName : '',
   );
   const [email, setEmail] = useState(mode === 'edit' && client !== null ? client.email : '');
+  const [baseVersion, setBaseVersion] = useState<ClientVersion | null>(
+    mode === 'edit' && client !== null ? client.version : null,
+  );
   const [companyNameError, setCompanyNameError] = useState<string | undefined>(undefined);
   const [contactNameError, setContactNameError] = useState<string | undefined>(undefined);
   const [emailError, setEmailError] = useState<string | undefined>(undefined);
+
+  const detailQuery = useQuery({
+    queryKey: ['clients', 'detail', client?.id ?? null],
+    queryFn:
+      open && mode === 'edit' && client !== null
+        ? async () => fetchClientById(client.id)
+        : skipToken,
+  });
 
   const createMutation = useAppMutation({
     mutationFn: createClient,
@@ -50,17 +66,16 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
     },
   });
   const updateMutation = useAppMutation({
-    mutationFn: (input: UpdateClientInput) =>
-      client === null
-        ? createClient({
-            companyName: input.companyName,
-            contactName: input.contactName,
-            email: input.email,
-          })
-        : updateClient(client.id, input),
+    mutationFn: (payload: { readonly id: ClientId; readonly input: UpdateClientInput }) =>
+      updateClient(payload.id, payload.input),
     successMessage: '取引先を更新しました',
     onSuccess: () => {
       onSaved();
+    },
+    onError: (error) => {
+      if (error.kind === 'ApiError' && error.code === 'ABORTED') {
+        void queryClient.invalidateQueries({ queryKey: ['clients'] });
+      }
     },
   });
 
@@ -69,9 +84,36 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
   const conflictMessage =
     activeMutation.state.kind === 'error' &&
     activeMutation.state.error.kind === 'ApiError' &&
-    (activeMutation.state.error.status === 409 || activeMutation.state.error.code === 'ABORTED')
+    activeMutation.state.error.code === 'ABORTED'
       ? activeMutation.state.error.message
       : undefined;
+
+  const applyLatestClient = (latest: Client) => {
+    setCompanyName(latest.companyName);
+    setContactName(latest.contactName);
+    setEmail(latest.email);
+    setBaseVersion(latest.version);
+    setCompanyNameError(undefined);
+    setContactNameError(undefined);
+    setEmailError(undefined);
+    updateMutation.clearFieldErrors();
+  };
+
+  const handleReloadLatest = () => {
+    void detailQuery.refetch().then((result) => {
+      const latest = result.data;
+      if (latest === undefined) {
+        return;
+      }
+      const latestClient = latest.match(
+        (value) => value,
+        () => null,
+      );
+      if (latestClient !== null) {
+        applyLatestClient(latestClient);
+      }
+    });
+  };
 
   const handleClose = () => {
     setCompanyNameError(undefined);
@@ -108,7 +150,7 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
       return;
     }
     const parsed = UpdateClientInputSchema.safeParse({
-      version: client.version,
+      version: baseVersion ?? client.version,
       companyName,
       contactName,
       email,
@@ -116,7 +158,7 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
     if (!parsed.success) {
       return;
     }
-    updateMutation.mutate(parsed.data);
+    updateMutation.mutate({ id: client.id, input: parsed.data });
   };
 
   return (
@@ -128,9 +170,21 @@ export const ClientFormModal = ({ open, mode, client, onClose, onSaved }: Client
     >
       <div style={{ display: 'grid', gap: 16 }}>
         {conflictMessage !== undefined ? (
-          <p role="alert" data-testid="clients.form-conflict">
-            {conflictMessage}
-          </p>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <p role="alert" data-testid="clients.form-conflict">
+              {conflictMessage}
+            </p>
+            {mode === 'edit' ? (
+              <Button
+                testId="clients.form-reload-btn"
+                variant="secondary"
+                loading={detailQuery.isFetching}
+                onClick={handleReloadLatest}
+              >
+                最新の内容を読み込む
+              </Button>
+            ) : null}
+          </div>
         ) : null}
         <TextField
           testId="clients.form-company-name"
