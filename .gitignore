@@ -1,0 +1,9 @@
+.direnv/
+.keel/
+node_modules/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+apps/web/src/routeTree.gen.ts
+.env
