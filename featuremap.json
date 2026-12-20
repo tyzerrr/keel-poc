@@ -7,6 +7,143 @@
   ],
   "features": [
     {
+      "id": "clients.list",
+      "title": "取引先一覧",
+      "route": "/clients/",
+      "allowedRoles": [
+        "admin",
+        "accounting",
+        "viewer"
+      ],
+      "deniedRoles": [],
+      "seedScenario": "default",
+      "sourceFile": "apps/web/src/routes/clients/index.tsx",
+      "ui": [
+        {
+          "testId": "clients.auth-error",
+          "kind": "p"
+        },
+        {
+          "testId": "clients.create-btn",
+          "kind": "Button",
+          "label": "取引先を登録"
+        },
+        {
+          "testId": "clients.detail-company-name",
+          "kind": "span"
+        },
+        {
+          "testId": "clients.detail-conflict",
+          "kind": "p"
+        },
+        {
+          "testId": "clients.detail-contact-name",
+          "kind": "span"
+        },
+        {
+          "testId": "clients.detail-created-at",
+          "kind": "DateTime"
+        },
+        {
+          "testId": "clients.detail-delete-btn",
+          "kind": "Button",
+          "label": "削除"
+        },
+        {
+          "testId": "clients.detail-delete-cancel-btn",
+          "kind": "Button",
+          "label": "戻る"
+        },
+        {
+          "testId": "clients.detail-delete-confirm-btn",
+          "kind": "Button",
+          "label": "削除する"
+        },
+        {
+          "testId": "clients.detail-edit-btn",
+          "kind": "Button",
+          "label": "編集"
+        },
+        {
+          "testId": "clients.detail-email",
+          "kind": "span"
+        },
+        {
+          "testId": "clients.detail-modal",
+          "kind": "Modal"
+        },
+        {
+          "testId": "clients.detail-updated-at",
+          "kind": "DateTime"
+        },
+        {
+          "testId": "clients.form-cancel-btn",
+          "kind": "Button",
+          "label": "キャンセル"
+        },
+        {
+          "testId": "clients.form-company-name",
+          "kind": "TextField",
+          "label": "会社名"
+        },
+        {
+          "testId": "clients.form-conflict",
+          "kind": "p"
+        },
+        {
+          "testId": "clients.form-contact-name",
+          "kind": "TextField",
+          "label": "担当者名"
+        },
+        {
+          "testId": "clients.form-email",
+          "kind": "TextField",
+          "label": "メールアドレス"
+        },
+        {
+          "testId": "clients.form-modal",
+          "kind": "Modal"
+        },
+        {
+          "testId": "clients.form-submit-btn",
+          "kind": "Button"
+        },
+        {
+          "testId": "clients.list-error",
+          "kind": "p"
+        },
+        {
+          "testId": "clients.row-detail-btn",
+          "kind": "Button",
+          "label": "詳細"
+        },
+        {
+          "testId": "clients.row-updated-at",
+          "kind": "DateTime"
+        },
+        {
+          "testId": "clients.search-btn",
+          "kind": "Button",
+          "label": "検索"
+        },
+        {
+          "testId": "clients.search-clear-btn",
+          "kind": "Button",
+          "label": "クリア"
+        },
+        {
+          "testId": "clients.search-input",
+          "kind": "TextField",
+          "label": "会社名で検索"
+        },
+        {
+          "testId": "clients.table",
+          "kind": "Table"
+        }
+      ],
+      "apis": []
+    },
+    {
       "id": "home.dashboard",
       "title": "ホーム",
       "route": "/",

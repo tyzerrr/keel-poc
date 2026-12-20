@@ -37,6 +37,22 @@ export const SessionBar = ({ session, onChangeSession }: SessionBarProps) => {
         <Link to="/" style={{ fontWeight: 700, textDecoration: 'none', color: '#0f172a' }}>
           PoC Invoice
         </Link>
+        <nav style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Link
+            to="/"
+            data-testid="shell.nav-home"
+            style={{ textDecoration: 'none', color: '#0f172a' }}
+          >
+            ホーム
+          </Link>
+          <Link
+            to="/clients"
+            data-testid="shell.nav-clients"
+            style={{ textDecoration: 'none', color: '#0f172a' }}
+          >
+            取引先一覧
+          </Link>
+        </nav>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <Select
