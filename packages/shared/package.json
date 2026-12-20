@@ -1,0 +1,20 @@
+{
+  "name": "@poc/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@keel/runtime": "link:../../../keel/packages/runtime",
+    "zod": "^3.25.0"
+  }
+}
