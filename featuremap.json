@@ -110,6 +110,10 @@
           "label": "最新の内容を読み込む"
         },
         {
+          "testId": "clients.form-reload-error",
+          "kind": "p"
+        },
+        {
           "testId": "clients.form-submit-btn",
           "kind": "Button"
         },
