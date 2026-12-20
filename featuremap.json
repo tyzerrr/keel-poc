@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "roles": [
+    "admin",
+    "accounting",
+    "viewer"
+  ],
+  "features": [
+    {
+      "id": "home.dashboard",
+      "title": "ホーム",
+      "route": "/",
+      "allowedRoles": [
+        "admin",
+        "accounting",
+        "viewer"
+      ],
+      "deniedRoles": [],
+      "seedScenario": "default",
+      "sourceFile": "apps/web/src/routes/index.tsx",
+      "ui": [
+        {
+          "testId": "home.health-status",
+          "kind": "p"
+        },
+        {
+          "testId": "home.refresh-health-btn",
+          "kind": "Button",
+          "label": "接続再確認"
+        }
+      ],
+      "apis": []
+    }
+  ],
+  "allApis": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "roles": [],
+      "feature": "system"
+    },
+    {
+      "method": "GET",
+      "path": "/api/me",
+      "roles": [
+        "accounting",
+        "admin",
+        "viewer"
+      ],
+      "feature": "system"
+    }
+  ],
+  "diagnostics": {
+    "authMissing": [],
+    "missingSeedScenarios": [],
+    "unmapped": []
+  }
+}
