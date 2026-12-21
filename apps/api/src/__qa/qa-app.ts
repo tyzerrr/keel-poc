@@ -8,12 +8,14 @@ import { createQaAuthMiddleware, type KeelApp, mountKeelQaResetRoute } from '@ke
 import { type QaRunIdValue, type Role, RoleSchema } from '@poc/shared';
 import type { Result } from 'neverthrow';
 import { createApp } from '../app.ts';
+import type { AppContainer } from '../usecase/interfaces/container.type.ts';
 import { type PocSeedManifest, PocSeedManifestSchema, QaResetRequestSchema } from './seed.type.ts';
 
 export const createQaApp = (options: {
   readonly keelEnv: KeelEnv;
   readonly runId: QaRunIdValue | null;
   readonly seedRegistry: SeedScenarioRegistry<'default' | 'empty', PocSeedManifest, InternalError>;
+  readonly container?: AppContainer;
 }): Result<KeelApp<Role>, FailedPreconditionError> => {
   const app = createApp({
     authMiddleware: createQaAuthMiddleware({
@@ -22,6 +24,7 @@ export const createQaApp = (options: {
       runId: options.runId,
     }),
     runId: options.runId,
+    ...(options.container === undefined ? {} : { container: options.container }),
   });
   return mountKeelQaResetRoute(app, {
     keelEnv: options.keelEnv,
