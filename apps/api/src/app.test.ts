@@ -1,10 +1,10 @@
 import { createRoute } from '@hono/zod-openapi';
-import { ApiErrorResponseSchema, validate } from '@keel/runtime';
+import { ApiErrorResponseSchema, validateZodSchema } from '@keel/runtime';
+import { newKeelContext, publicRoute } from '@keel/runtime/http';
 import { QaRunIdValueSchema } from '@poc/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { publicRoute } from './adapter/presentation/middleware/auth.js';
-import { createApp } from './app.js';
+import { createApp } from './app.ts';
 
 const OpenApiDocSchema = z
   .object({
@@ -15,7 +15,7 @@ const OpenApiDocSchema = z
 
 describe('@poc/api shell', () => {
   it('returns public health status and echoes runId without auth headers', async () => {
-    const runId = validate(QaRunIdValueSchema, 'qr_test_1234')._unsafeUnwrap();
+    const runId = validateZodSchema(QaRunIdValueSchema, 'qr_test_1234')._unsafeUnwrap();
 
     const app = createApp({ runId });
     const res = await app.request('/api/health');
@@ -56,7 +56,7 @@ describe('@poc/api shell', () => {
     const app = createApp({ runId: null });
     const res = await app.request('/api/does-not-exist');
     expect(res.status).toBe(404);
-    const parsed = validate(ApiErrorResponseSchema, await res.json())._unsafeUnwrap();
+    const parsed = validateZodSchema(ApiErrorResponseSchema, await res.json())._unsafeUnwrap();
     expect(parsed.error.code).toBe('NOT_FOUND');
   });
 
@@ -68,6 +68,7 @@ describe('@poc/api shell', () => {
       middleware: [publicRoute()],
       request: {
         body: {
+          required: true,
           content: {
             'application/json': {
               schema: z.object({ amount: z.number().int().positive() }).strict(),
@@ -86,7 +87,10 @@ describe('@poc/api shell', () => {
         },
       },
     });
-    app.openapi(echoRoute, (c) => c.json({ ok: true }, 200));
+    app.openapi(echoRoute, (c) => {
+      const keel = newKeelContext(c);
+      return keel.json({ ok: true }, 200);
+    });
 
     const invalidZod = await app.request('/api/echo', {
       method: 'POST',
@@ -94,7 +98,10 @@ describe('@poc/api shell', () => {
       body: JSON.stringify({ amount: -5 }),
     });
     expect(invalidZod.status).toBe(400);
-    const zodBody = validate(ApiErrorResponseSchema, await invalidZod.json())._unsafeUnwrap();
+    const zodBody = validateZodSchema(
+      ApiErrorResponseSchema,
+      await invalidZod.json(),
+    )._unsafeUnwrap();
     expect(zodBody.error.code).toBe('INVALID_ARGUMENT');
     expect(zodBody.error.fieldErrors.length).toBeGreaterThan(0);
 
@@ -104,7 +111,7 @@ describe('@poc/api shell', () => {
       body: '{not-valid-json',
     });
     expect(malformedJson.status).toBe(400);
-    const malformedBody = validate(
+    const malformedBody = validateZodSchema(
       ApiErrorResponseSchema,
       await malformedJson.json(),
     )._unsafeUnwrap();
@@ -136,7 +143,7 @@ describe('@poc/api shell', () => {
     expect(res.status).toBe(500);
     const text = await res.text();
     expect(text).not.toContain('SECRET_DB_PASSWORD_LEAK');
-    const body = validate(ApiErrorResponseSchema, JSON.parse(text))._unsafeUnwrap();
+    const body = validateZodSchema(ApiErrorResponseSchema, JSON.parse(text))._unsafeUnwrap();
     expect(body.error.code).toBe('INTERNAL');
   });
 
@@ -144,7 +151,7 @@ describe('@poc/api shell', () => {
     const app = createApp({ runId: null });
     const res = await app.request('/doc');
     expect(res.status).toBe(200);
-    const parsed = validate(OpenApiDocSchema, await res.json())._unsafeUnwrap();
+    const parsed = validateZodSchema(OpenApiDocSchema, await res.json())._unsafeUnwrap();
     expect(parsed.openapi).toBe('3.0.0');
     expect(parsed.paths['/api/health']).toBeDefined();
     expect(parsed.paths['/api/me']).toBeDefined();
