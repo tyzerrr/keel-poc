@@ -6,6 +6,7 @@ import {
 } from '@keel/runtime';
 import { QaRunIdValueSchema } from '@poc/shared';
 import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { okAsync } from 'neverthrow';
 import { describe, expect, it, vi } from 'vitest';
 import { createUnavailableAppContainer } from '../adapter/di/container.ts';
@@ -20,13 +21,25 @@ const prodEnv = parseAllowedKeelEnv({ KEEL_ENV: 'production' }, [
   'production',
 ])._unsafeUnwrap();
 
+const pgDialect = new PgDialect();
+const DEFAULT_CLIENT_COUNT_ROW = {
+  tenant_a_active: 21,
+  tenant_a_soft_deleted: 1,
+  tenant_b_active: 3,
+  tenant_b_soft_deleted: 0,
+};
+
 const createStubDb = (options?: { readonly fail?: boolean }): SeedDatabase => ({
   execute:
     options?.fail === true
       ? vi
           .fn<(_query: SQL) => Promise<SeedQueryResult>>()
           .mockRejectedValue(new Error('SECRET_QA_DB_FAILURE'))
-      : async (_query: SQL): Promise<SeedQueryResult> => ({ rows: [] }),
+      : async (query: SQL): Promise<SeedQueryResult> => ({
+          rows: pgDialect.sqlToQuery(query).sql.includes('FROM "public"."clients"')
+            ? [DEFAULT_CLIENT_COUNT_ROW]
+            : [],
+        }),
 });
 
 describe('createQaApp (/__qa/reset and x-keel-qa-run-id)', () => {
@@ -43,6 +56,8 @@ describe('createQaApp (/__qa/reset and x-keel-qa-run-id)', () => {
     expect(res.headers.get('x-keel-qa-run-id')).toBe('qr_2026_test');
     const manifest = validateZodSchema(PocSeedManifestSchema, await res.json())._unsafeUnwrap();
     expect(manifest.scenario).toBe('default');
+    expect(manifest.counts['tenant-a'].clients).toEqual({ active: 21, softDeleted: 1 });
+    expect(manifest.counts['tenant-b'].clients).toEqual({ active: 3, softDeleted: 0 });
   });
 
   it('rejects malformed JSON, unknown keys, and unknown scenarios with 400', async () => {

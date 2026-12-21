@@ -21,6 +21,7 @@ export type SeedDatabase = {
 export const BaselineEntitiesSchema = z
   .object({
     samples: z.record(SeedEntityRefSchema).readonly(),
+    clients: z.record(SeedEntityRefSchema).readonly(),
   })
   .strict()
   .readonly();
@@ -50,6 +51,7 @@ const SeedTenantSchema = z
 const BaselineCountsSchema = z
   .object({
     samples: SeedEntityCountsSchema,
+    clients: SeedEntityCountsSchema,
   })
   .strict()
   .readonly();
@@ -88,6 +90,17 @@ export const PgTableNameRowSchema = z
   .object({
     tablename: z.string().min(1),
   })
+  .strict()
+  .readonly();
+
+export const ClientCountRowSchema = z
+  .object({
+    tenant_a_active: z.number().int().nonnegative(),
+    tenant_a_soft_deleted: z.number().int().nonnegative(),
+    tenant_b_active: z.number().int().nonnegative(),
+    tenant_b_soft_deleted: z.number().int().nonnegative(),
+  })
+  .strict()
   .readonly();
 
 export const QaResetRequestSchema = z
