@@ -1,7 +1,7 @@
 import { type ApiError, Button, Modal, TextField, useAppMutation } from '@keel/ui';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { createClient, fetchClientById, updateClient } from '../api.js';
+import { createClient, fetchClientById, updateClient } from '../api.ts';
 import {
   type Client,
   ClientEmailSchema,
@@ -13,7 +13,7 @@ import {
   CreateClientInputSchema,
   type UpdateClientInput,
   UpdateClientInputSchema,
-} from '../clients.type.js';
+} from '../clients.type.ts';
 
 const describeCompanyNameError = (value: string): string | undefined =>
   CompanyNameSchema.safeParse(value).success
