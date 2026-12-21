@@ -1,7 +1,15 @@
-import { ApiErrorResponseSchema, parseAllowedKeelEnv, validateZodSchema } from '@keel/runtime';
+import {
+  ApiErrorResponseSchema,
+  parseAllowedKeelEnv,
+  parseTotalCount,
+  validateZodSchema,
+} from '@keel/runtime';
 import { QaRunIdValueSchema } from '@poc/shared';
 import type { SQL } from 'drizzle-orm';
+import { okAsync } from 'neverthrow';
 import { describe, expect, it, vi } from 'vitest';
+import { createUnavailableAppContainer } from '../adapter/di/container.ts';
+import { PaginatedClientDtosSchema } from '../adapter/presentation/routes/clients.type.ts';
 import { createQaApp } from './qa-app.ts';
 import { createSeedRegistry } from './seed.ts';
 import { PocSeedManifestSchema, type SeedDatabase, type SeedQueryResult } from './seed.type.ts';
@@ -156,5 +164,59 @@ describe('createQaApp QA auth via /api/me', () => {
     expect(
       validateZodSchema(ApiErrorResponseSchema, await res.json())._unsafeUnwrap().error.code,
     ).toBe('UNAUTHENTICATED');
+  });
+});
+
+describe('createQaApp container forwarding', () => {
+  it('returns 503 UNAVAILABLE when container is omitted', async () => {
+    const app = createQaApp({
+      keelEnv: qaEnv,
+      runId: null,
+      seedRegistry: createSeedRegistry(createStubDb()),
+    })._unsafeUnwrap();
+
+    const res = await app.request('/api/clients', {
+      headers: {
+        'x-keel-tenant-id': 'tenant-a',
+        'x-keel-role': 'admin',
+      },
+    });
+    expect(res.status).toBe(503);
+    expect(
+      validateZodSchema(ApiErrorResponseSchema, await res.json())._unsafeUnwrap().error.code,
+    ).toBe('UNAVAILABLE');
+  });
+
+  it('forwards the injected container to createApp', async () => {
+    const base = createUnavailableAppContainer();
+    const container = {
+      clientRepository: {
+        ...base.clientRepository,
+        list: () => okAsync([]),
+        count: () => okAsync(parseTotalCount(0)._unsafeUnwrap()),
+      },
+    };
+    const app = createQaApp({
+      keelEnv: qaEnv,
+      runId: null,
+      seedRegistry: createSeedRegistry(createStubDb()),
+      container,
+    })._unsafeUnwrap();
+
+    const res = await app.request('/api/clients', {
+      headers: {
+        'x-keel-tenant-id': 'tenant-a',
+        'x-keel-role': 'admin',
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(
+      validateZodSchema(PaginatedClientDtosSchema, await res.json())._unsafeUnwrap().pagination,
+    ).toEqual({
+      page: 1,
+      limit: 20,
+      total: 0,
+      totalPages: 0,
+    });
   });
 });

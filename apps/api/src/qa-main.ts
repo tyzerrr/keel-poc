@@ -11,6 +11,7 @@ import { err, ok, type Result, ResultAsync } from 'neverthrow';
 import { z } from 'zod';
 import { createQaApp } from './__qa/qa-app.ts';
 import { createSeedRegistry } from './__qa/seed.ts';
+import { createAppContainer } from './adapter/di/container.ts';
 import { createDatabaseClient, parseDatabaseUrl } from './adapter/infrastructure/db/client.ts';
 
 const PortSchema = z.coerce.number().int().min(1).max(65_535).brand<'ServerPort'>();
@@ -51,7 +52,8 @@ startupConfig.match(
   ({ env, port, databaseUrl, runId }) => {
     const { pool, db } = createDatabaseClient(databaseUrl);
     const seedRegistry = createSeedRegistry(db);
-    createQaApp({ keelEnv: env, runId, seedRegistry }).match(
+    const container = createAppContainer(db);
+    createQaApp({ keelEnv: env, runId, seedRegistry, container }).match(
       (app) => {
         const server = serve({ fetch: app.fetch, hostname: QA_HOSTNAME, port }, (info) => {
           console.log(
