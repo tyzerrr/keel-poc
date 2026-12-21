@@ -10,6 +10,7 @@ import {
   type ClientVersion,
   CompanyNameSchema,
   ContactNameSchema,
+  type CreateClientInput,
   CreateClientInputSchema,
   type UpdateClientInput,
   UpdateClientInputSchema,
@@ -73,15 +74,18 @@ export const ClientFormModal = ({ state, onClose, onSaved }: ClientFormModalProp
   });
 
   const createMutation = useAppMutation({
-    mutationFn: createClient,
+    mutationFn: (input: CreateClientInput, { idempotencyKey }) =>
+      createClient(input, idempotencyKey),
     successMessage: '取引先を登録しました',
     onSuccess: () => {
       onSaved();
     },
   });
   const updateMutation = useAppMutation({
-    mutationFn: (payload: { readonly id: ClientId; readonly input: UpdateClientInput }) =>
-      updateClient(payload.id, payload.input),
+    mutationFn: (
+      payload: { readonly id: ClientId; readonly input: UpdateClientInput },
+      { idempotencyKey },
+    ) => updateClient(payload.id, payload.input, idempotencyKey),
     successMessage: '取引先を更新しました',
     onSuccess: () => {
       onSaved();
@@ -103,6 +107,11 @@ export const ClientFormModal = ({ state, onClose, onSaved }: ClientFormModalProp
       ? activeMutation.state.error.message
       : undefined;
 
+  const resetIdempotencyKeys = () => {
+    createMutation.resetIdempotencyKey();
+    updateMutation.resetIdempotencyKey();
+  };
+
   const applyLatestClient = (latest: Client) => {
     setCompanyName(latest.companyName);
     setContactName(latest.contactName);
@@ -112,6 +121,7 @@ export const ClientFormModal = ({ state, onClose, onSaved }: ClientFormModalProp
     setContactNameError(undefined);
     setEmailError(undefined);
     updateMutation.clearFieldErrors();
+    updateMutation.resetIdempotencyKey();
   };
 
   const resetSubmitAlerts = () => {
@@ -142,6 +152,7 @@ export const ClientFormModal = ({ state, onClose, onSaved }: ClientFormModalProp
     setContactNameError(undefined);
     setEmailError(undefined);
     resetSubmitAlerts();
+    resetIdempotencyKeys();
     createMutation.clearFieldErrors();
     updateMutation.clearFieldErrors();
     onClose();
@@ -222,14 +233,20 @@ export const ClientFormModal = ({ state, onClose, onSaved }: ClientFormModalProp
           testId="clients.form-company-name"
           label="会社名"
           value={companyName}
-          onChange={(event) => setCompanyName(event.target.value)}
+          onChange={(event) => {
+            resetIdempotencyKeys();
+            setCompanyName(event.target.value);
+          }}
           error={companyNameError ?? activeMutation.fieldErrors.get('companyName')}
         />
         <TextField
           testId="clients.form-contact-name"
           label="担当者名"
           value={contactName}
-          onChange={(event) => setContactName(event.target.value)}
+          onChange={(event) => {
+            resetIdempotencyKeys();
+            setContactName(event.target.value);
+          }}
           error={contactNameError ?? activeMutation.fieldErrors.get('contactName')}
         />
         <TextField
@@ -237,7 +254,10 @@ export const ClientFormModal = ({ state, onClose, onSaved }: ClientFormModalProp
           label="メールアドレス"
           type="email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            resetIdempotencyKeys();
+            setEmail(event.target.value);
+          }}
           error={emailError ?? activeMutation.fieldErrors.get('email')}
         />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

@@ -1,3 +1,4 @@
+import { IDEMPOTENCY_KEY_HEADER, parseIdempotencyKey } from '@keel/runtime/idempotency';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createClient,
@@ -23,6 +24,9 @@ import {
 } from './clients.type.ts';
 
 const CLIENT_ID = '11111111-1111-4111-8111-111111111111';
+const CREATE_KEY = parseIdempotencyKey('22222222-2222-4222-8222-222222222222')._unsafeUnwrap();
+const UPDATE_KEY = parseIdempotencyKey('33333333-3333-4333-8333-333333333333')._unsafeUnwrap();
+const DELETE_KEY = parseIdempotencyKey('44444444-4444-4444-8444-444444444444')._unsafeUnwrap();
 const CREATED_AT = '2026-03-31T15:30:00.000Z';
 const UPDATED_AT = '2026-04-01T00:00:00.000Z';
 
@@ -282,14 +286,21 @@ describe('clients api', () => {
 
     const me = await fetchCurrentSessionMe();
     expect(me._unsafeUnwrap().session.role).toBe('admin');
+    expect(
+      new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get(IDEMPOTENCY_KEY_HEADER),
+    ).toBeNull();
 
     const detail = await fetchClientById(parseClientId());
     expect(detail._unsafeUnwrap().id).toBe(CLIENT_ID);
+    expect(
+      new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get(IDEMPOTENCY_KEY_HEADER),
+    ).toBeNull();
 
-    const created = await createClient(parseCreateInput());
+    const created = await createClient(parseCreateInput(), CREATE_KEY);
     expect(created._unsafeUnwrap().companyName).toBe('株式会社サンプル');
     const createInit = fetchMock.mock.calls[2]?.[1];
     expect(createInit?.method).toBe('POST');
+    expect(new Headers(createInit?.headers).get(IDEMPOTENCY_KEY_HEADER)).toBe(CREATE_KEY);
     expect(createInit?.body).toBe(
       JSON.stringify({
         companyName: '株式会社サンプル',
@@ -298,10 +309,11 @@ describe('clients api', () => {
       }),
     );
 
-    const updated = await updateClient(parseClientId(), parseUpdateInput());
+    const updated = await updateClient(parseClientId(), parseUpdateInput(), UPDATE_KEY);
     expect(updated._unsafeUnwrap().version).toBe(2);
     const updateInit = fetchMock.mock.calls[3]?.[1];
     expect(updateInit?.method).toBe('PATCH');
+    expect(new Headers(updateInit?.headers).get(IDEMPOTENCY_KEY_HEADER)).toBe(UPDATE_KEY);
     expect(updateInit?.body).toBe(
       JSON.stringify({
         version: 2,
@@ -311,9 +323,12 @@ describe('clients api', () => {
       }),
     );
 
-    const deleted = await deleteClient(parseClientId(), parseVersion(2));
+    const deleted = await deleteClient(parseClientId(), parseVersion(2), DELETE_KEY);
     expect(deleted._unsafeUnwrap()).toEqual({ id: CLIENT_ID, deleted: true });
     expect(fetchMock.mock.calls[4]?.[0]).toBe(`/api/clients/${CLIENT_ID}?version=2`);
+    expect(new Headers(fetchMock.mock.calls[4]?.[1]?.headers).get(IDEMPOTENCY_KEY_HEADER)).toBe(
+      DELETE_KEY,
+    );
   });
 
   it('returns UnexpectedResponse when the list payload fails schema validation', async () => {

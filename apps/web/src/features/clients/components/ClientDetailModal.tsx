@@ -27,13 +27,15 @@ export const ClientDetailModal = ({
   });
 
   const deleteMutation = useAppMutation({
-    mutationFn: (target: Client) => deleteClient(target.id, target.version),
+    mutationFn: (target: Client, { idempotencyKey }) =>
+      deleteClient(target.id, target.version, idempotencyKey),
     successMessage: '取引先を削除しました',
     onSuccess: () => {
       onDeleted();
     },
     onError: (error) => {
       if (error.kind === 'ApiError' && error.code === 'ABORTED') {
+        deleteMutation.resetIdempotencyKey();
         setConfirmingDelete(false);
         void queryClient.invalidateQueries({ queryKey: ['clients'] });
       }
@@ -58,6 +60,7 @@ export const ClientDetailModal = ({
   const handleClose = () => {
     setConfirmingDelete(false);
     deleteMutation.clearFieldErrors();
+    deleteMutation.resetIdempotencyKey();
     onClose();
   };
 
@@ -140,7 +143,10 @@ export const ClientDetailModal = ({
                   <Button
                     testId="clients.detail-delete-btn"
                     variant="danger"
-                    onClick={() => setConfirmingDelete(true)}
+                    onClick={() => {
+                      deleteMutation.resetIdempotencyKey();
+                      setConfirmingDelete(true);
+                    }}
                   >
                     削除
                   </Button>
