@@ -1,16 +1,13 @@
 import { validateSeedManifest } from '@keel/runtime';
 import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
-import { parseDatabaseUrl } from '../adapter/infrastructure/db/client.js';
-import { createSeedRegistry } from './seed.js';
-import { PocSeedManifestSchema, type SeedDatabase, type SeedQueryResult } from './seed.type.js';
+import { parseDatabaseUrl } from '../adapter/infrastructure/db/client.ts';
+import { createSeedRegistry } from './seed.ts';
+import { PocSeedManifestSchema, type SeedDatabase, type SeedQueryResult } from './seed.type.ts';
 
-const stringifySql = (query: SQL): string =>
-  query.queryChunks
-    .map((chunk) =>
-      typeof chunk === 'object' && chunk !== null && 'value' in chunk ? String(chunk.value) : '',
-    )
-    .join('');
+const pgDialect = new PgDialect();
+const stringifySql = (query: SQL): string => pgDialect.sqlToQuery(query).sql;
 
 const createMockSeedDb = (input: {
   readonly tables: readonly string[];

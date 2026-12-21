@@ -1,7 +1,7 @@
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import type { schema } from './schema.js';
+import type { schema } from './schema.ts';
 
 export const DatabaseUrlSchema = z
   .string()

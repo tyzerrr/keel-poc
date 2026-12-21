@@ -21,13 +21,13 @@ import {
   type SeedScenarioRegistry,
   type TenantId,
   type UserId,
-  validate,
   validateSeedManifest,
+  validateZodSchema,
 } from '@keel/runtime';
 import type { Role } from '@poc/shared';
 import { sql } from 'drizzle-orm';
 import { Result, ResultAsync } from 'neverthrow';
-import { PgTableNameRowSchema, type PocSeedManifest, type SeedDatabase } from './seed.type.js';
+import { PgTableNameRowSchema, type PocSeedManifest, type SeedDatabase } from './seed.type.ts';
 
 const DEFAULT_EPOCH = '2026-03-31T15:30:00.000Z';
 const TENANT_A_CANARY = 'cnrya9k2m4';
@@ -45,16 +45,16 @@ const parseRequiredCanary = (value: string): Result<CanaryToken, InternalError> 
   parseCanaryToken(value).mapErr(newInternalError);
 
 const parseRequiredEpoch = (value: string): Result<SeedEpoch, InternalError> =>
-  validate(SeedEpochSchema, value).mapErr(newInternalError);
+  validateZodSchema(SeedEpochSchema, value).mapErr(newInternalError);
 
 const parseRequiredScenario = (value: string): Result<SeedScenarioName, InternalError> =>
-  validate(SeedScenarioNameSchema, value).mapErr(newInternalError);
+  validateZodSchema(SeedScenarioNameSchema, value).mapErr(newInternalError);
 
 const parseRequiredCount = (value: number): Result<SeedCount, InternalError> =>
-  validate(SeedCountSchema, value).mapErr(newInternalError);
+  validateZodSchema(SeedCountSchema, value).mapErr(newInternalError);
 
 const parseRequiredLabel = (value: string): Result<SeedEntityLabel, InternalError> =>
-  validate(SeedEntityLabelSchema, value).mapErr(newInternalError);
+  validateZodSchema(SeedEntityLabelSchema, value).mapErr(newInternalError);
 
 const buildCounts = (input: {
   readonly active: number;
@@ -74,7 +74,7 @@ const buildEntityRef = (input: {
   readonly label: string;
 }): Result<SeedEntityRef, InternalError> =>
   parseRequiredLabel(input.label).andThen((label) =>
-    validate(SeedEntityRefSchema, { ...input, label }).mapErr(newInternalError),
+    validateZodSchema(SeedEntityRefSchema, { ...input, label }).mapErr(newInternalError),
   );
 
 const buildTenantUsers = (
@@ -106,7 +106,9 @@ const truncateAllPublicTables = (db: SeedDatabase): ResultAsync<void, InternalEr
   )
     .andThen((result) =>
       Result.combine(
-        result.rows.map((row) => validate(PgTableNameRowSchema, row).mapErr(newInternalError)),
+        result.rows.map((row) =>
+          validateZodSchema(PgTableNameRowSchema, row).mapErr(newInternalError),
+        ),
       ),
     )
     .map((rows) => rows.map((row) => row.tablename).filter((name) => !name.startsWith('__drizzle')))
@@ -114,9 +116,11 @@ const truncateAllPublicTables = (db: SeedDatabase): ResultAsync<void, InternalEr
       if (tables.length === 0) {
         return ResultAsync.fromSafePromise(Promise.resolve());
       }
-      const quoted = tables.map((table) => `"public"."${table.replaceAll('"', '""')}"`).join(', ');
+      const identifiers = tables.map(
+        (table) => sql`${sql.identifier('public')}.${sql.identifier(table)}`,
+      );
       return ResultAsync.fromPromise(
-        db.execute(sql.raw(`TRUNCATE TABLE ${quoted} RESTART IDENTITY CASCADE`)),
+        db.execute(sql`TRUNCATE TABLE ${sql.join(identifiers, sql`, `)} RESTART IDENTITY CASCADE`),
         newInternalError,
       ).map(() => undefined);
     });
