@@ -1,10 +1,16 @@
-import { ApiErrorResponseSchema, validate } from '@keel/runtime';
+import { ApiErrorResponseSchema, parseAllowedKeelEnv, validateZodSchema } from '@keel/runtime';
 import { QaRunIdValueSchema } from '@poc/shared';
 import type { SQL } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
-import { createQaApp } from './qa-app.js';
-import { createSeedRegistry } from './seed.js';
-import { PocSeedManifestSchema, type SeedDatabase, type SeedQueryResult } from './seed.type.js';
+import { createQaApp } from './qa-app.ts';
+import { createSeedRegistry } from './seed.ts';
+import { PocSeedManifestSchema, type SeedDatabase, type SeedQueryResult } from './seed.type.ts';
+
+const qaEnv = parseAllowedKeelEnv({ KEEL_ENV: 'qa' }, ['local', 'qa', 'fuzz'])._unsafeUnwrap();
+const prodEnv = parseAllowedKeelEnv({ KEEL_ENV: 'production' }, [
+  'staging',
+  'production',
+])._unsafeUnwrap();
 
 const createStubDb = (options?: { readonly fail?: boolean }): SeedDatabase => ({
   execute:
@@ -17,18 +23,26 @@ const createStubDb = (options?: { readonly fail?: boolean }): SeedDatabase => ({
 
 describe('createQaApp (/__qa/reset and x-keel-qa-run-id)', () => {
   it('sets x-keel-qa-run-id header and resets to default scenario on empty body', async () => {
-    const runId = validate(QaRunIdValueSchema, 'qr_2026_test')._unsafeUnwrap();
-    const app = createQaApp({ runId, seedRegistry: createSeedRegistry(createStubDb()) });
+    const runId = validateZodSchema(QaRunIdValueSchema, 'qr_2026_test')._unsafeUnwrap();
+    const app = createQaApp({
+      keelEnv: qaEnv,
+      runId,
+      seedRegistry: createSeedRegistry(createStubDb()),
+    })._unsafeUnwrap();
 
     const res = await app.request('/__qa/reset', { method: 'POST' });
     expect(res.status).toBe(200);
     expect(res.headers.get('x-keel-qa-run-id')).toBe('qr_2026_test');
-    const manifest = validate(PocSeedManifestSchema, await res.json())._unsafeUnwrap();
+    const manifest = validateZodSchema(PocSeedManifestSchema, await res.json())._unsafeUnwrap();
     expect(manifest.scenario).toBe('default');
   });
 
   it('rejects malformed JSON, unknown keys, and unknown scenarios with 400', async () => {
-    const app = createQaApp({ runId: null, seedRegistry: createSeedRegistry(createStubDb()) });
+    const app = createQaApp({
+      keelEnv: qaEnv,
+      runId: null,
+      seedRegistry: createSeedRegistry(createStubDb()),
+    })._unsafeUnwrap();
 
     const malformed = await app.request('/__qa/reset', {
       method: 'POST',
@@ -36,6 +50,9 @@ describe('createQaApp (/__qa/reset and x-keel-qa-run-id)', () => {
       body: '{bad',
     });
     expect(malformed.status).toBe(400);
+    expect(
+      validateZodSchema(ApiErrorResponseSchema, await malformed.json())._unsafeUnwrap().error.code,
+    ).toBe('INVALID_ARGUMENT');
 
     const unknownKey = await app.request('/__qa/reset', {
       method: 'POST',
@@ -43,6 +60,9 @@ describe('createQaApp (/__qa/reset and x-keel-qa-run-id)', () => {
       body: JSON.stringify({ scenario: 'default', extra: 1 }),
     });
     expect(unknownKey.status).toBe(400);
+    expect(
+      validateZodSchema(ApiErrorResponseSchema, await unknownKey.json())._unsafeUnwrap().error.code,
+    ).toBe('INVALID_ARGUMENT');
 
     const unknownScenario = await app.request('/__qa/reset', {
       method: 'POST',
@@ -50,21 +70,91 @@ describe('createQaApp (/__qa/reset and x-keel-qa-run-id)', () => {
       body: JSON.stringify({ scenario: 'nonexistent' }),
     });
     expect(unknownScenario.status).toBe(400);
-    const parsed = validate(ApiErrorResponseSchema, await unknownScenario.json())._unsafeUnwrap();
-    expect(parsed.error.code).toBe('INVALID_ARGUMENT');
+    expect(
+      validateZodSchema(ApiErrorResponseSchema, await unknownScenario.json())._unsafeUnwrap().error
+        .code,
+    ).toBe('INVALID_ARGUMENT');
   });
 
   it('returns 500 INTERNAL without leaking internal cause on seed failure', async () => {
     const app = createQaApp({
+      keelEnv: qaEnv,
       runId: null,
       seedRegistry: createSeedRegistry(createStubDb({ fail: true })),
-    });
+    })._unsafeUnwrap();
 
     const res = await app.request('/__qa/reset', { method: 'POST' });
     expect(res.status).toBe(500);
     const text = await res.text();
     expect(text).not.toContain('SECRET_QA_DB_FAILURE');
-    const parsed = validate(ApiErrorResponseSchema, JSON.parse(text))._unsafeUnwrap();
+    const parsed = validateZodSchema(ApiErrorResponseSchema, JSON.parse(text))._unsafeUnwrap();
     expect(parsed.error.code).toBe('INTERNAL');
+  });
+
+  it('refuses to mount /__qa/reset when keelEnv is production', () => {
+    expect(
+      createQaApp({
+        keelEnv: prodEnv,
+        runId: null,
+        seedRegistry: createSeedRegistry(createStubDb()),
+      })._unsafeUnwrapErr().kind,
+    ).toBe('FailedPrecondition');
+  });
+});
+
+describe('createQaApp QA auth via /api/me', () => {
+  it('returns 200 for valid x-keel-tenant-id and x-keel-role headers', async () => {
+    const app = createQaApp({
+      keelEnv: qaEnv,
+      runId: null,
+      seedRegistry: createSeedRegistry(createStubDb()),
+    })._unsafeUnwrap();
+
+    const res = await app.request('/api/me', {
+      headers: {
+        'x-keel-tenant-id': 'tenant-a',
+        'x-keel-role': 'admin',
+      },
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it('returns 401 UNAUTHENTICATED when header and cookie auth values conflict', async () => {
+    const app = createQaApp({
+      keelEnv: qaEnv,
+      runId: null,
+      seedRegistry: createSeedRegistry(createStubDb()),
+    })._unsafeUnwrap();
+
+    const res = await app.request('/api/me', {
+      headers: {
+        'x-keel-tenant-id': 'tenant-a',
+        'x-keel-role': 'admin',
+        cookie: 'keel_qa_tenant=tenant-b; keel_qa_role=admin',
+      },
+    });
+    expect(res.status).toBe(401);
+    expect(
+      validateZodSchema(ApiErrorResponseSchema, await res.json())._unsafeUnwrap().error.code,
+    ).toBe('UNAUTHENTICATED');
+  });
+
+  it('returns 401 UNAUTHENTICATED for an invalid role', async () => {
+    const app = createQaApp({
+      keelEnv: qaEnv,
+      runId: null,
+      seedRegistry: createSeedRegistry(createStubDb()),
+    })._unsafeUnwrap();
+
+    const res = await app.request('/api/me', {
+      headers: {
+        'x-keel-tenant-id': 'tenant-a',
+        'x-keel-role': 'superadmin',
+      },
+    });
+    expect(res.status).toBe(401);
+    expect(
+      validateZodSchema(ApiErrorResponseSchema, await res.json())._unsafeUnwrap().error.code,
+    ).toBe('UNAUTHENTICATED');
   });
 });

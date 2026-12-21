@@ -4,14 +4,14 @@ import {
   type KeelEnv,
   newInvalidArgumentError,
   parseAllowedKeelEnv,
-  validate,
+  validateZodSchema,
 } from '@keel/runtime';
 import { type QaRunIdValue, QaRunIdValueSchema } from '@poc/shared';
 import { err, ok, type Result, ResultAsync } from 'neverthrow';
 import { z } from 'zod';
-import { createDatabaseClient, parseDatabaseUrl } from './adapter/infrastructure/db/client.js';
-import { createQaApp } from './__qa/qa-app.js';
-import { createSeedRegistry } from './__qa/seed.js';
+import { createQaApp } from './__qa/qa-app.ts';
+import { createSeedRegistry } from './__qa/seed.ts';
+import { createDatabaseClient, parseDatabaseUrl } from './adapter/infrastructure/db/client.ts';
 
 const PortSchema = z.coerce.number().int().min(1).max(65_535).brand<'ServerPort'>();
 const DEFAULT_PORT = 3001;
@@ -27,13 +27,13 @@ const parseRunIdForEnv = (
       ? err(newInvalidArgumentError('KEEL_ENV=qa では KEEL_QA_RUN_ID の指定が必須です'))
       : ok(null);
   }
-  return validate(QaRunIdValueSchema, rawRunId);
+  return validateZodSchema(QaRunIdValueSchema, rawRunId);
 };
 
 const envResult = parseAllowedKeelEnv(process.env, ['local', 'qa', 'fuzz']);
 
 const startupConfig = envResult.andThen((env) =>
-  validate(PortSchema, process.env['PORT'] ?? DEFAULT_PORT).andThen((port) =>
+  validateZodSchema(PortSchema, process.env['PORT'] ?? DEFAULT_PORT).andThen((port) =>
     parseDatabaseUrl(
       process.env['DATABASE_URL'] ?? (env === 'local' ? DEFAULT_DATABASE_URL : undefined),
     ).andThen((databaseUrl) =>
@@ -51,28 +51,45 @@ startupConfig.match(
   ({ env, port, databaseUrl, runId }) => {
     const { pool, db } = createDatabaseClient(databaseUrl);
     const seedRegistry = createSeedRegistry(db);
-    const app = createQaApp({ runId, seedRegistry });
+    createQaApp({ keelEnv: env, runId, seedRegistry }).match(
+      (app) => {
+        const server = serve({ fetch: app.fetch, hostname: QA_HOSTNAME, port }, (info) => {
+          console.log(
+            `poc-invoice QA API (${env}) listening on http://${QA_HOSTNAME}:${info.port}`,
+          );
+        });
 
-    const server = serve({ fetch: app.fetch, hostname: QA_HOSTNAME, port }, (info) => {
-      console.log(`poc-invoice QA API (${env}) listening on http://${QA_HOSTNAME}:${info.port}`);
-    });
+        const shutdown = (): void => {
+          server.close(() => {
+            void ResultAsync.fromPromise(pool.end(), (cause) => cause).match(
+              () => {
+                process.exit(0);
+              },
+              (cause) => {
+                console.error('Failed to close DB pool cleanly:', cause);
+                process.exit(1);
+              },
+            );
+          });
+        };
 
-    const shutdown = (): void => {
-      server.close(() => {
+        process.once('SIGINT', shutdown);
+        process.once('SIGTERM', shutdown);
+      },
+      (error) => {
         void ResultAsync.fromPromise(pool.end(), (cause) => cause).match(
           () => {
-            process.exit(0);
+            console.error(error.message);
+            process.exit(1);
           },
           (cause) => {
+            console.error(error.message);
             console.error('Failed to close DB pool cleanly:', cause);
             process.exit(1);
           },
         );
-      });
-    };
-
-    process.once('SIGINT', shutdown);
-    process.once('SIGTERM', shutdown);
+      },
+    );
   },
   (error) => {
     console.error(error.message);
