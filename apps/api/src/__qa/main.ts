@@ -5,8 +5,8 @@ import {
   parseAllowedKeelEnv,
 } from '@keel/runtime';
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
-import { createDatabaseClient, parseDatabaseUrl } from '../adapter/infrastructure/db/client.js';
-import { createSeedRegistry } from './seed.js';
+import { createDatabaseClient, parseDatabaseUrl } from '../adapter/infrastructure/db/client.ts';
+import { createSeedRegistry } from './seed.ts';
 
 const DEFAULT_DATABASE_URL = 'postgresql://keel:keel@127.0.0.1:5439/poc_invoice';
 const scenario = process.argv[2] ?? 'default';
