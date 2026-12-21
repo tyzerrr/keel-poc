@@ -1,5 +1,13 @@
-export { TenantIdSchema, UserIdSchema } from '@keel/runtime/auth-context';
 export type { AuthContext, TenantId, UserId } from '@keel/runtime/auth-context';
+export { TenantIdSchema, UserIdSchema } from '@keel/runtime/auth-context';
+export type {
+  HealthResponse,
+  MeResponse,
+  QaRunIdValue,
+  Role,
+  ServiceName,
+  Session,
+} from './index.type.ts';
 export {
   HealthResponseSchema,
   MeResponseSchema,
@@ -8,12 +16,4 @@ export {
   RoleSchema,
   ServiceNameSchema,
   SessionSchema,
-} from './index.type.js';
-export type {
-  HealthResponse,
-  MeResponse,
-  QaRunIdValue,
-  Role,
-  ServiceName,
-  Session,
-} from './index.type.js';
+} from './index.type.ts';
