@@ -150,7 +150,55 @@
           "kind": "Table"
         }
       ],
-      "apis": []
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/clients",
+          "roles": [
+            "accounting",
+            "admin",
+            "viewer"
+          ],
+          "feature": "clients"
+        },
+        {
+          "method": "POST",
+          "path": "/api/clients",
+          "roles": [
+            "accounting",
+            "admin"
+          ],
+          "feature": "clients"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/clients/{id}",
+          "roles": [
+            "accounting",
+            "admin"
+          ],
+          "feature": "clients"
+        },
+        {
+          "method": "GET",
+          "path": "/api/clients/{id}",
+          "roles": [
+            "accounting",
+            "admin",
+            "viewer"
+          ],
+          "feature": "clients"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/clients/{id}",
+          "roles": [
+            "accounting",
+            "admin"
+          ],
+          "feature": "clients"
+        }
+      ]
     },
     {
       "id": "home.dashboard",
@@ -179,6 +227,53 @@
     }
   ],
   "allApis": [
+    {
+      "method": "GET",
+      "path": "/api/clients",
+      "roles": [
+        "accounting",
+        "admin",
+        "viewer"
+      ],
+      "feature": "clients"
+    },
+    {
+      "method": "POST",
+      "path": "/api/clients",
+      "roles": [
+        "accounting",
+        "admin"
+      ],
+      "feature": "clients"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/clients/{id}",
+      "roles": [
+        "accounting",
+        "admin"
+      ],
+      "feature": "clients"
+    },
+    {
+      "method": "GET",
+      "path": "/api/clients/{id}",
+      "roles": [
+        "accounting",
+        "admin",
+        "viewer"
+      ],
+      "feature": "clients"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/clients/{id}",
+      "roles": [
+        "accounting",
+        "admin"
+      ],
+      "feature": "clients"
+    },
     {
       "method": "GET",
       "path": "/api/health",
