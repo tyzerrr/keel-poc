@@ -6,7 +6,7 @@ import {
   fetchClients,
   fetchCurrentSessionMe,
   updateClient,
-} from './api.js';
+} from './api.ts';
 import {
   ClientEmailSchema,
   ClientIdSchema,
@@ -20,7 +20,7 @@ import {
   DeleteClientResponseSchema,
   PaginatedClientsSchema,
   UpdateClientInputSchema,
-} from './clients.type.js';
+} from './clients.type.ts';
 
 const CLIENT_ID = '11111111-1111-4111-8111-111111111111';
 const CREATED_AT = '2026-03-31T15:30:00.000Z';

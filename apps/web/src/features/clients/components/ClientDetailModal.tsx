@@ -1,8 +1,8 @@
 import { Button, DateTime, Modal, parseIsoDateTime, useAppMutation } from '@keel/ui';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { deleteClient, fetchClientById } from '../api.js';
-import type { Client, ClientDetailModalProps } from '../clients.type.js';
+import { deleteClient, fetchClientById } from '../api.ts';
+import type { Client, ClientDetailModalProps } from '../clients.type.ts';
 
 const parseDateTimeValue = (value: string) =>
   parseIsoDateTime(value).match(
