@@ -1,20 +1,23 @@
-import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
+import { createRoute } from '@hono/zod-openapi';
+import { newInternalError, validateZodSchema } from '@keel/runtime';
 import {
-  ApiErrorResponseSchema,
-  newInternalError,
-  newUnauthenticatedError,
-  toHttpResponse,
-} from '@keel/runtime';
+  type KeelApp,
+  keelErrorResponses,
+  newKeelContext,
+  publicRoute,
+  requireRole,
+} from '@keel/runtime/http';
 import {
+  type HealthResponse,
   HealthResponseSchema,
+  type MeResponse,
   MeResponseSchema,
   type QaRunIdValue,
+  type Role,
   ServiceNameSchema,
 } from '@poc/shared';
-import type { AppVariables } from '../middleware/auth.type.js';
-import { publicRoute, requireRole } from '../middleware/auth.js';
 
-const SERVICE_NAME_RESULT = ServiceNameSchema.safeParse('poc-invoice-api');
+const SERVICE_NAME_RESULT = validateZodSchema(ServiceNameSchema, 'poc-invoice-api');
 
 const healthRoute = createRoute({
   method: 'get',
@@ -29,14 +32,7 @@ const healthRoute = createRoute({
         },
       },
     },
-    500: {
-      description: 'Internal error',
-      content: {
-        'application/json': {
-          schema: ApiErrorResponseSchema,
-        },
-      },
-    },
+    500: keelErrorResponses[500],
   },
 });
 
@@ -53,42 +49,34 @@ const meRoute = createRoute({
         },
       },
     },
-    401: {
-      description: 'Unauthenticated',
-      content: {
-        'application/json': {
-          schema: ApiErrorResponseSchema,
-        },
-      },
-    },
+    401: keelErrorResponses[401],
   },
 });
 
-export const registerSystemRoutes = (
-  app: OpenAPIHono<{ Variables: AppVariables }>,
-  runId: QaRunIdValue | null,
-): void => {
+export const registerSystemRoutes = (app: KeelApp<Role>, runId: QaRunIdValue | null): void => {
   app.openapi(healthRoute, (c) => {
-    if (!SERVICE_NAME_RESULT.success) {
-      const response = toHttpResponse(newInternalError(SERVICE_NAME_RESULT.error));
-      return c.json(response.body, 500);
-    }
-    return c.json(
-      {
-        ok: true,
-        service: SERVICE_NAME_RESULT.data,
-        runId,
+    const keel = newKeelContext(c);
+    return SERVICE_NAME_RESULT.match(
+      (service) => {
+        const body: HealthResponse = {
+          ok: true,
+          service,
+          runId,
+        };
+        return keel.json(body, 200);
       },
-      200,
+      (error) => keel.internalError(newInternalError(error)),
     );
   });
 
   app.openapi(meRoute, (c) => {
-    const ctx = c.get('ctx');
-    if (ctx === null || ctx === undefined) {
-      const response = toHttpResponse(newUnauthenticatedError('認証が必要です'));
-      return c.json(response.body, 401);
-    }
-    return c.json({ session: ctx }, 200);
+    const keel = newKeelContext(c);
+    return keel.requireAuth().match(
+      (session) => {
+        const body: MeResponse = { session };
+        return keel.json(body, 200);
+      },
+      (error) => keel.unauthenticated(error),
+    );
   });
 };

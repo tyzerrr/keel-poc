@@ -1,10 +1,7 @@
-import type { OpenAPIHono } from '@hono/zod-openapi';
-import type { QaRunIdValue } from '@poc/shared';
-import type { MiddlewareHandler } from 'hono';
-import type { AppVariables } from './adapter/presentation/middleware/auth.type.js';
+import type { KeelMiddleware } from '@keel/runtime/http';
+import type { QaRunIdValue, Role } from '@poc/shared';
 
 export type CreateAppOptions = {
-  readonly authMiddleware?: MiddlewareHandler<{ Variables: AppVariables }>;
+  readonly authMiddleware?: KeelMiddleware<Role>;
   readonly runId: QaRunIdValue | null;
-  readonly mountQaRoutes?: (app: OpenAPIHono<{ Variables: AppVariables }>) => void;
 };

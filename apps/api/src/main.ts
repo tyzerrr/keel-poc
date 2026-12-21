@@ -1,14 +1,14 @@
 import { serve } from '@hono/node-server';
-import { parseAllowedKeelEnv, validate } from '@keel/runtime';
+import { parseAllowedKeelEnv, validateZodSchema } from '@keel/runtime';
+import { unauthenticatedMiddleware } from '@keel/runtime/http';
 import { z } from 'zod';
-import { unauthenticatedMiddleware } from './adapter/presentation/middleware/auth.js';
-import { createApp } from './app.js';
+import { createApp } from './app.ts';
 
 const PortSchema = z.coerce.number().int().min(1).max(65_535).brand<'ServerPort'>();
 const DEFAULT_PORT = 3001;
 
 const startupConfig = parseAllowedKeelEnv(process.env, ['staging', 'production']).andThen((env) =>
-  validate(PortSchema, process.env['PORT'] ?? DEFAULT_PORT).map((port) => ({ env, port })),
+  validateZodSchema(PortSchema, process.env['PORT'] ?? DEFAULT_PORT).map((port) => ({ env, port })),
 );
 
 startupConfig.match(
