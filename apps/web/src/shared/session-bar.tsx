@@ -1,9 +1,9 @@
 import { Select, type SelectOption } from '@keel/ui';
 import { ROLES, type Role, RoleSchema, TenantIdSchema } from '@poc/shared';
 import { Link } from '@tanstack/react-router';
-import { QA_TENANT_OPTIONS } from './qa-auth.js';
-import { QaTenantOptionSchema, type TenantSelectValue } from './qa-auth.type.js';
-import type { SessionBarProps } from './session-bar.type.js';
+import { QA_TENANT_OPTIONS } from './qa-auth.ts';
+import { QaTenantOptionSchema, type TenantSelectValue } from './qa-auth.type.ts';
+import type { SessionBarProps } from './session-bar.type.ts';
 
 const TENANT_SELECT_OPTIONS: readonly SelectOption<TenantSelectValue>[] = [
   { value: '', label: '未選択' },

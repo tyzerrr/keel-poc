@@ -5,7 +5,7 @@ import {
   clearCurrentSession,
   getCurrentSession,
   setCurrentSession,
-} from './qa-auth.js';
+} from './qa-auth.ts';
 
 const splitCookiePair = (pair: string): readonly [string, string] => {
   const separatorIndex = pair.indexOf('=');

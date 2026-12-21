@@ -1,7 +1,7 @@
 import { type ApiError, newNetworkError, parseApiResponse } from '@keel/ui';
 import { Result, ResultAsync } from 'neverthrow';
 import type { z } from 'zod';
-import { attachQaSessionHeaders } from './qa-auth.js';
+import { attachQaSessionHeaders } from './qa-auth.ts';
 
 const buildRequestHeaders = Result.fromThrowable((init?: RequestInit): Headers => {
   const headers = new Headers(init?.headers);

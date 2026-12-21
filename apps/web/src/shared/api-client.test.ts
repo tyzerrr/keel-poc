@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { apiFetch } from './api-client.js';
+import { apiFetch } from './api-client.ts';
 
 const DemoSchema = z.object({ ok: z.literal(true), value: z.number() }).strict();
 

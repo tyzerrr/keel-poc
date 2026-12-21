@@ -1,6 +1,6 @@
 import { type Role, type Session, SessionSchema, type TenantId } from '@poc/shared';
 import { ok, Result } from 'neverthrow';
-import { QA_TENANT_OPTIONS } from './qa-auth.type.js';
+import { QA_TENANT_OPTIONS } from './qa-auth.type.ts';
 
 export { QA_TENANT_OPTIONS };
 
