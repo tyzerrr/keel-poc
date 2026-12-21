@@ -8,7 +8,7 @@ import {
   SessionSchema,
   type TenantId,
   type UserId,
-} from './index.js';
+} from './index.ts';
 
 describe('@poc/shared schemas', () => {
   it('TenantId と UserId はブランド型として互いに代入できない', () => {
