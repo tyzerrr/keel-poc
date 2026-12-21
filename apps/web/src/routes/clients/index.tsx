@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ClientsPage } from '../../features/clients/pages/ClientsPage.js';
+import { ClientsPage } from '../../features/clients/pages/ClientsPage.tsx';
 
 export const Route = createFileRoute('/clients/')({
   staticData: {

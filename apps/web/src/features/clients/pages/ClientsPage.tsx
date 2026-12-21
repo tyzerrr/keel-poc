@@ -2,15 +2,15 @@ import { DEFAULT_PAGE_LIMIT, type PageNumber } from '@keel/runtime/pagination';
 import { type ApiError, Button, DateTime, parseIsoDateTime, Table, TextField } from '@keel/ui';
 import { keepPreviousData, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { fetchClients, fetchCurrentSessionMe } from '../api.js';
+import { fetchClients, fetchCurrentSessionMe } from '../api.ts';
 import {
   type ClientDetailModalState,
   type ClientFormModalState,
   ClientListQuerySchema,
   ClientSearchQuerySchema,
-} from '../clients.type.js';
-import { ClientDetailModal } from '../components/ClientDetailModal.js';
-import { ClientFormModal } from '../components/ClientFormModal.js';
+} from '../clients.type.ts';
+import { ClientDetailModal } from '../components/ClientDetailModal.tsx';
+import { ClientFormModal } from '../components/ClientFormModal.tsx';
 
 const describeApiError = (error: ApiError): string => {
   if (error.kind === 'ApiError' && error.code === 'UNAUTHENTICATED') {
