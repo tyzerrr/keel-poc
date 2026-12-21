@@ -1,7 +1,7 @@
 import { type ApiError, Button } from '@keel/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { fetchCurrentMe } from '../features/home/api.js';
+import { fetchCurrentMe } from '../features/home/api.ts';
 
 const describeApiError = (error: ApiError): string => {
   switch (error.kind) {

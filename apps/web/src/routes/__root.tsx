@@ -3,9 +3,9 @@ import type { Session } from '@poc/shared';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { createRootRoute, Outlet } from '@tanstack/react-router';
 import { useState } from 'react';
-import { clearCurrentSession, getCurrentSession, setCurrentSession } from '../shared/qa-auth.js';
-import { SessionBar } from '../shared/session-bar.js';
-import type { SessionChangePayload } from '../shared/session-bar.type.js';
+import { clearCurrentSession, getCurrentSession, setCurrentSession } from '../shared/qa-auth.ts';
+import { SessionBar } from '../shared/session-bar.tsx';
+import type { SessionChangePayload } from '../shared/session-bar.type.ts';
 
 const queryClient = createKeelQueryClient();
 
