@@ -1,6 +1,12 @@
 import { createRoute } from '@hono/zod-openapi';
 import { type InternalError, newInternalError, validateZodSchema } from '@keel/runtime';
-import { type KeelApp, keelErrorResponses, newKeelContext, requireRole } from '@keel/runtime/http';
+import {
+  type KeelApp,
+  keelErrorResponses,
+  newKeelContext,
+  requireIdempotency,
+  requireRole,
+} from '@keel/runtime/http';
 import type { Role } from '@poc/shared';
 import { Result } from 'neverthrow';
 import {
@@ -81,7 +87,7 @@ const getClientRoute = createRoute({
 const createClientRoute = createRoute({
   method: 'post',
   path: '/api/clients',
-  middleware: [requireRole(['admin', 'accounting'])],
+  middleware: [requireRole(['admin', 'accounting']), requireIdempotency()],
   request: {
     body: {
       required: true,
@@ -106,7 +112,7 @@ const createClientRoute = createRoute({
 const updateClientRoute = createRoute({
   method: 'patch',
   path: '/api/clients/{id}',
-  middleware: [requireRole(['admin', 'accounting'])],
+  middleware: [requireRole(['admin', 'accounting']), requireIdempotency()],
   request: {
     params: ClientIdParamsSchema.unwrap(),
     body: {
@@ -132,7 +138,7 @@ const updateClientRoute = createRoute({
 const deleteClientRoute = createRoute({
   method: 'delete',
   path: '/api/clients/{id}',
-  middleware: [requireRole(['admin', 'accounting'])],
+  middleware: [requireRole(['admin', 'accounting']), requireIdempotency()],
   request: {
     params: ClientIdParamsSchema.unwrap(),
     query: DeleteClientQuerySchema.unwrap(),
