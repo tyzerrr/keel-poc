@@ -1,4 +1,7 @@
 import {
+  type AuthContext,
+  createUnavailableIdempotencyStore,
+  type KeelDatabase,
   newAbortedError,
   newNotFoundError,
   newUnavailableError,
@@ -64,24 +67,65 @@ const newMockRepository = (overrides: Partial<ClientRepository>): ClientReposito
   ...overrides,
 });
 
-const newContainer = (repository: ClientRepository): AppContainer => ({
+const passthroughDb: KeelDatabase = {
+  readOnlyTransaction: (c, fn) => fn({ ...c }),
+  readWriteTransaction: (c, fn) => fn({ ...c }),
+};
+
+const newContainer = (
+  repository: ClientRepository,
+  db: KeelDatabase = passthroughDb,
+): AppContainer => ({
+  db,
   clientRepository: repository,
+  idempotencyStore: createUnavailableIdempotencyStore(),
 });
 
 describe('client interactors', () => {
-  it('listClients returns items with pagination metadata from count', async () => {
+  it('listClients runs list and count inside readOnlyTransaction using the derived txCtx', async () => {
     const query = parseClientListQuery({ page: 2, limit: 20, q: '' })._unsafeUnwrap();
     const total = parseTotalCount(21)._unsafeUnwrap();
-    const container = newContainer(
-      newMockRepository({
-        list: vi.fn<ClientRepository['list']>().mockReturnValue(okAsync([entity])),
-        count: vi.fn<ClientRepository['count']>().mockReturnValue(okAsync(total)),
-      }),
-    );
+    const listCtxs: AuthContext[] = [];
+    const countCtxs: AuthContext[] = [];
+    const list = vi.fn<ClientRepository['list']>((receivedCtx) => {
+      listCtxs.push(receivedCtx);
+      return okAsync([entity]);
+    });
+    const count = vi.fn<ClientRepository['count']>((receivedCtx) => {
+      countCtxs.push(receivedCtx);
+      return okAsync(total);
+    });
+    const readOnlyCalls: AuthContext[] = [];
+    const readOnlyTransaction: KeelDatabase['readOnlyTransaction'] = (receivedCtx, fn) => {
+      readOnlyCalls.push(receivedCtx);
+      return fn({ ...receivedCtx });
+    };
+    const db: KeelDatabase = {
+      readOnlyTransaction,
+      readWriteTransaction: unused,
+    };
+    const container = newContainer(newMockRepository({ list, count }), db);
 
     const result = (await listClients(container, ctx, query))._unsafeUnwrap();
     expect(result.items).toEqual([entity]);
     expect(result.pagination).toEqual({ page: 2, limit: 20, total: 21, totalPages: 2 });
+    expect(readOnlyCalls).toHaveLength(1);
+    expect(readOnlyCalls[0]).toBe(ctx);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(listCtxs[0]).not.toBe(ctx);
+    expect(listCtxs[0]).toBe(countCtxs[0]);
+    expect(listCtxs[0]).toEqual(ctx);
+  });
+
+  it('listClients propagates AbortedError from readOnlyTransaction', async () => {
+    const query = parseClientListQuery({ page: 1, limit: 20, q: '' })._unsafeUnwrap();
+    const container = newContainer(newMockRepository({}), {
+      readOnlyTransaction: () => errAsync(newAbortedError()),
+      readWriteTransaction: unused,
+    });
+
+    expect((await listClients(container, ctx, query))._unsafeUnwrapErr().kind).toBe('Aborted');
   });
 
   it('getClientById returns the entity and propagates NOT_FOUND', async () => {
