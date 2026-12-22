@@ -1,5 +1,6 @@
 import {
   ApiErrorResponseSchema,
+  createUnavailableIdempotencyStore,
   newAbortedError,
   newNotFoundError,
   parseRecordId,
@@ -175,7 +176,14 @@ const newMemoryContainer = (seed: readonly ClientEntity[]): AppContainer => {
     },
   };
 
-  return { clientRepository: repository };
+  return {
+    db: {
+      readOnlyTransaction: (c, fn) => fn({ ...c }),
+      readWriteTransaction: (c, fn) => fn({ ...c }),
+    },
+    clientRepository: repository,
+    idempotencyStore: createUnavailableIdempotencyStore(),
+  };
 };
 
 const newTestApp = (container?: AppContainer) =>

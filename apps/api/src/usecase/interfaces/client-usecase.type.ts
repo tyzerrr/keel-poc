@@ -17,7 +17,7 @@ export type DeleteClientResult = {
   readonly deleted: true;
 };
 
-export type ListClientsError = UnavailableError | InternalError;
+export type ListClientsError = AbortedError | UnavailableError | InternalError;
 
 export type GetClientByIdError = NotFoundError | UnavailableError | InternalError;
 

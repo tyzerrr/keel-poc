@@ -13,6 +13,7 @@ import { okAsync, ResultAsync } from 'neverthrow';
 import { describe, expect, it, vi } from 'vitest';
 import { createUnavailableAppContainer } from '../adapter/di/container.ts';
 import { PaginatedClientDtosSchema } from '../adapter/presentation/routes/clients.type.ts';
+import type { AppContainer } from '../usecase/interfaces/container.type.ts';
 import { createQaApp } from './qa-app.ts';
 import { createSeedRegistry } from './seed.ts';
 import { PocSeedManifestSchema, type SeedDatabase, type SeedQueryResult } from './seed.type.ts';
@@ -256,7 +257,12 @@ describe('createQaApp container forwarding', () => {
 
   it('forwards the injected container to createApp', async () => {
     const base = createUnavailableAppContainer();
-    const container = {
+    const container: AppContainer = {
+      ...base,
+      db: {
+        readOnlyTransaction: (c, fn) => fn({ ...c }),
+        readWriteTransaction: (c, fn) => fn({ ...c }),
+      },
       clientRepository: {
         ...base.clientRepository,
         list: () => okAsync([]),

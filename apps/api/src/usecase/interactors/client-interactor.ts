@@ -28,13 +28,15 @@ export const listClients = (
   ctx: AuthContext<Role>,
   query: ClientListQuery,
 ): ResultAsync<PaginatedClients, ListClientsError> =>
-  container.clientRepository.list(ctx, query).andThen((items) =>
-    container.clientRepository.count(ctx, query).map((total) =>
-      buildPaginatedResponse({
-        items,
-        query: { page: query.page, limit: query.limit },
-        total,
-      }),
+  container.db.readOnlyTransaction(ctx, (txCtx) =>
+    container.clientRepository.list(txCtx, query).andThen((items) =>
+      container.clientRepository.count(txCtx, query).map((total) =>
+        buildPaginatedResponse({
+          items,
+          query: { page: query.page, limit: query.limit },
+          total,
+        }),
+      ),
     ),
   );
 
