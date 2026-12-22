@@ -1,5 +1,7 @@
 import {
   ApiErrorResponseSchema,
+  defineSeedScenarios,
+  newInternalError,
   parseAllowedKeelEnv,
   parseTotalCount,
   validateZodSchema,
@@ -7,7 +9,7 @@ import {
 import { QaRunIdValueSchema } from '@poc/shared';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { okAsync } from 'neverthrow';
+import { okAsync, ResultAsync } from 'neverthrow';
 import { describe, expect, it, vi } from 'vitest';
 import { createUnavailableAppContainer } from '../adapter/di/container.ts';
 import { PaginatedClientDtosSchema } from '../adapter/presentation/routes/clients.type.ts';
@@ -122,6 +124,56 @@ describe('createQaApp (/__qa/reset and x-keel-qa-run-id)', () => {
         seedRegistry: createSeedRegistry(createStubDb()),
       })._unsafeUnwrapErr().kind,
     ).toBe('FailedPrecondition');
+  });
+
+  it('serializes concurrent POST /__qa/reset calls without interleaving seed execution', async () => {
+    const events: string[] = [];
+    const sequence = { count: 0 };
+    const firstStarted = Promise.withResolvers<void>();
+    const releaseFirst = Promise.withResolvers<void>();
+    const baseRegistry = createSeedRegistry(createStubDb());
+    const gatedRegistry = defineSeedScenarios({
+      default: () => {
+        sequence.count += 1;
+        const callNumber = sequence.count;
+        events.push(`start-${callNumber}`);
+        const gate =
+          callNumber === 1
+            ? (() => {
+                firstStarted.resolve();
+                return ResultAsync.fromSafePromise(releaseFirst.promise);
+              })()
+            : okAsync(undefined);
+        return gate
+          .andThen(() => baseRegistry.run('default').mapErr(newInternalError))
+          .map((manifest) => {
+            events.push(`end-${callNumber}`);
+            return manifest;
+          });
+      },
+      empty: () => baseRegistry.run('empty').mapErr(newInternalError),
+    });
+
+    const app = createQaApp({
+      keelEnv: qaEnv,
+      runId: null,
+      seedRegistry: gatedRegistry,
+    })._unsafeUnwrap();
+
+    const firstPromise = app.request('/__qa/reset', { method: 'POST' });
+    await firstStarted.promise;
+    const secondPromise = app.request('/__qa/reset', { method: 'POST' });
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
+    expect(events).toEqual(['start-1']);
+    releaseFirst.resolve();
+
+    const [first, second] = await Promise.all([firstPromise, secondPromise]);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(events).toEqual(['start-1', 'end-1', 'start-2', 'end-2']);
   });
 });
 
