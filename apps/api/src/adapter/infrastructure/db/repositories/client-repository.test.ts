@@ -1,5 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import {
+  createKeelDatabase,
+  newInvalidArgumentError,
   parseRecordId,
   parseRecordVersion,
   parseTenantId,
@@ -8,6 +10,7 @@ import {
 } from '@keel/runtime';
 import { RoleSchema } from '@poc/shared';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
+import { errAsync } from 'neverthrow';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -133,8 +136,9 @@ const openRepository = async () => {
     updatedAt: '2026-04-07T00:00:00.000Z',
     deletedAt: null,
   });
-  const database = (await createPgliteDatabase(pglite))._unsafeUnwrap();
-  return { pglite, repo: createClientRepository(database) };
+  const rawDatabase = (await createPgliteDatabase(pglite))._unsafeUnwrap();
+  const database = createKeelDatabase(rawDatabase);
+  return { pglite, database, rawDatabase, repo: createClientRepository(database) };
 };
 
 afterEach(async () => {
@@ -329,5 +333,57 @@ describe('createClientRepository', () => {
     const listed = await repo.list(ctxA, parseClientListQuery({})._unsafeUnwrap());
     expect(listed.isErr()).toBe(true);
     expect(listed._unsafeUnwrapErr().kind).toBe('Internal');
+  });
+
+  it('resolves pool outside transactions, commits/rolls back in readWriteTransaction, and rejects writes in readOnlyTransaction', async () => {
+    const { database, rawDatabase, repo } = await openRepository();
+    const createInput = parseCreateClientInput({
+      companyName: 'TX確認商事',
+      contactName: '担当',
+      email: 'tx@example.com',
+    })._unsafeUnwrap();
+
+    expect(database(ctxA)).toBe(rawDatabase);
+
+    const committed = (
+      await database.readWriteTransaction(ctxA, (txCtx) => {
+        expect(database(txCtx)).not.toBe(rawDatabase);
+        return repo.create(txCtx, createInput);
+      })
+    )._unsafeUnwrap();
+    expect((await repo.findById(ctxA, committed.id))._unsafeUnwrap().companyName).toBe(
+      'TX確認商事',
+    );
+
+    const rolledBack = await database.readWriteTransaction(ctxA, (txCtx) =>
+      repo
+        .create(
+          txCtx,
+          parseCreateClientInput({
+            companyName: 'ロールバック商事',
+            contactName: '担当',
+            email: 'tx@example.com',
+          })._unsafeUnwrap(),
+        )
+        .andThen(() => errAsync(newInvalidArgumentError('rollback'))),
+    );
+    expect(rolledBack._unsafeUnwrapErr().kind).toBe('InvalidArgument');
+    expect(
+      (
+        await repo.count(ctxA, parseClientListQuery({ q: 'ロールバック商事' })._unsafeUnwrap())
+      )._unsafeUnwrap(),
+    ).toBe(0);
+
+    const readOnlyWrite = await database.readOnlyTransaction(ctxA, (txCtx) =>
+      repo.create(
+        txCtx,
+        parseCreateClientInput({
+          companyName: 'RO禁止商事',
+          contactName: '担当',
+          email: 'tx@example.com',
+        })._unsafeUnwrap(),
+      ),
+    );
+    expect(readOnlyWrite._unsafeUnwrapErr().kind).toBe('Internal');
   });
 });

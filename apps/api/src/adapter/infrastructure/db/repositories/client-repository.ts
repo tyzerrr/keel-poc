@@ -1,13 +1,11 @@
-import {
-  type AuthContext,
-  createScopedRepo,
-  escapeLikePattern,
-  newInternalError,
-  type RecordId,
-  type RecordVersion,
-  type ScopedQueryResultHKT,
-  type ScopedRepoDb,
+import type {
+  AuthContext,
+  KeelDatabaseClient,
+  RecordId,
+  RecordVersion,
+  ScopedQueryResultHKT,
 } from '@keel/runtime';
+import { createScopedRepo, escapeLikePattern, newInternalError } from '@keel/runtime';
 import type { Role } from '@poc/shared';
 import { desc, ilike } from 'drizzle-orm';
 import { Result } from 'neverthrow';
@@ -60,10 +58,10 @@ const newCompanyNameFilter = (query: ClientListQuery) =>
   ilike(clientsTable.companyName, `%${escapeLikePattern(query.q)}%`);
 
 export const createClientRepository = <TQueryResult extends ScopedQueryResultHKT>(
-  db: ScopedRepoDb<TQueryResult, typeof schema>,
+  db: KeelDatabaseClient<TQueryResult, typeof schema>,
 ): ClientRepository => ({
   list: (ctx: AuthContext<Role>, query: ClientListQuery) => {
-    const repo = createScopedRepo(db, ctx, clientsTable);
+    const repo = createScopedRepo(db(ctx), ctx, clientsTable);
     const pagination = { page: query.page, limit: query.limit };
     const orderBy = [desc(clientsTable.updatedAt)];
     const listed =
@@ -77,19 +75,19 @@ export const createClientRepository = <TQueryResult extends ScopedQueryResultHKT
     return listed.andThen(parseRows);
   },
   count: (ctx: AuthContext<Role>, query: ClientListQuery) => {
-    const repo = createScopedRepo(db, ctx, clientsTable);
+    const repo = createScopedRepo(db(ctx), ctx, clientsTable);
     return query.q.length > 0 ? repo.count(newCompanyNameFilter(query)) : repo.count();
   },
   findById: (ctx: AuthContext<Role>, id: RecordId) => {
-    const repo = createScopedRepo(db, ctx, clientsTable);
+    const repo = createScopedRepo(db(ctx), ctx, clientsTable);
     return repo.findById(id).andThen(parseRow);
   },
   create: (ctx: AuthContext<Role>, input: CreateClientInput) => {
-    const repo = createScopedRepo(db, ctx, clientsTable);
+    const repo = createScopedRepo(db(ctx), ctx, clientsTable);
     return repo.insert(input).andThen(parseRow);
   },
   update: (ctx: AuthContext<Role>, id: RecordId, input: UpdateClientInput) => {
-    const repo = createScopedRepo(db, ctx, clientsTable);
+    const repo = createScopedRepo(db(ctx), ctx, clientsTable);
     return repo
       .update(id, input.version, {
         companyName: input.companyName,
@@ -99,7 +97,7 @@ export const createClientRepository = <TQueryResult extends ScopedQueryResultHKT
       .andThen(parseRow);
   },
   delete: (ctx: AuthContext<Role>, id: RecordId, version: RecordVersion) => {
-    const repo = createScopedRepo(db, ctx, clientsTable);
+    const repo = createScopedRepo(db(ctx), ctx, clientsTable);
     return repo.softDelete(id, version).andThen(parseRow);
   },
 });
