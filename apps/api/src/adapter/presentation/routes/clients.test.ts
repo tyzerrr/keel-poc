@@ -1,6 +1,8 @@
 import {
   ApiErrorResponseSchema,
-  createUnavailableIdempotencyStore,
+  createMemoryIdempotencyStore,
+  IDEMPOTENCY_KEY_HEADER,
+  IDEMPOTENCY_REPLAYED_HEADER,
   newAbortedError,
   newNotFoundError,
   parseRecordId,
@@ -11,7 +13,7 @@ import {
 } from '@keel/runtime';
 import type { KeelMiddleware } from '@keel/runtime/http';
 import { type Role, RoleSchema } from '@poc/shared';
-import { errAsync, okAsync } from 'neverthrow';
+import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../../app.ts';
 import { parseClientEntity } from '../../../domain/client/client.ts';
@@ -32,6 +34,20 @@ const TENANT_A = parseTenantId('t_001')._unsafeUnwrap();
 const TENANT_B = parseTenantId('t_002')._unsafeUnwrap();
 const CREATED_AT = new Date('2026-03-31T15:30:00.000Z');
 const UPDATED_AT = new Date('2026-04-01T00:00:00.000Z');
+const KEY_1 = '11111111-1111-4111-8111-111111111111';
+const KEY_2 = '22222222-2222-4222-8222-222222222222';
+const KEY_3 = '33333333-3333-4333-8333-333333333333';
+const KEY_4 = '44444444-4444-4444-8444-444444444444';
+const KEY_5 = '55555555-5555-4555-8555-555555555555';
+const KEY_6 = '66666666-6666-4666-8666-666666666666';
+const KEY_7 = '77777777-7777-4777-8777-777777777777';
+const KEY_8 = '88888888-8888-4888-8888-888888888888';
+const KEY_9 = '99999999-9999-4999-8999-999999999999';
+
+const withKey = (headers: Readonly<Record<string, string>>, key: string) => ({
+  ...headers,
+  [IDEMPOTENCY_KEY_HEADER]: key,
+});
 
 const adminA = {
   'x-test-tenant': 't_001',
@@ -176,14 +192,15 @@ const newMemoryContainer = (seed: readonly ClientEntity[]): AppContainer => {
     },
   };
 
-  return {
+  const container: AppContainer = {
     db: {
       readOnlyTransaction: (c, fn) => fn({ ...c }),
       readWriteTransaction: (c, fn) => fn({ ...c }),
     },
     clientRepository: repository,
-    idempotencyStore: createUnavailableIdempotencyStore(),
+    idempotencyStore: createMemoryIdempotencyStore(),
   };
+  return container;
 };
 
 const newTestApp = (container?: AppContainer) =>
@@ -344,7 +361,7 @@ describe('clients routes', () => {
     const app = newTestApp(newMemoryContainer(seed));
     const createdRes = await app.request('/api/clients', {
       method: 'POST',
-      headers: { ...adminA, 'content-type': 'application/json' },
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_1),
       body: JSON.stringify(validCreateBody),
     });
     expect(createdRes.status).toBe(201);
@@ -353,7 +370,7 @@ describe('clients routes', () => {
 
     const updatedRes = await app.request(`/api/clients/${CLIENT_A}`, {
       method: 'PATCH',
-      headers: { ...adminA, 'content-type': 'application/json' },
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_2),
       body: JSON.stringify(validUpdateBody),
     });
     expect(updatedRes.status).toBe(200);
@@ -362,7 +379,7 @@ describe('clients routes', () => {
 
     const conflict = await app.request(`/api/clients/${CLIENT_A}`, {
       method: 'PATCH',
-      headers: { ...adminA, 'content-type': 'application/json' },
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_3),
       body: JSON.stringify({
         version: 1,
         companyName: '株式会社再更新',
@@ -377,7 +394,7 @@ describe('clients routes', () => {
     const app = newTestApp(newMemoryContainer(seed));
     const deletedRes = await app.request(`/api/clients/${CLIENT_A}?version=1`, {
       method: 'DELETE',
-      headers: adminA,
+      headers: withKey(adminA, KEY_1),
     });
     expect(deletedRes.status).toBe(200);
     expect(
@@ -394,7 +411,7 @@ describe('clients routes', () => {
 
     const stale = await app.request(`/api/clients/${CLIENT_PERCENT}?version=9`, {
       method: 'DELETE',
-      headers: adminA,
+      headers: withKey(adminA, KEY_2),
     });
     await expectApiError(stale, 409, 'ABORTED');
   });
@@ -413,7 +430,7 @@ describe('clients routes', () => {
     await expectApiError(
       await app.request('/api/clients', {
         method: 'POST',
-        headers: { ...adminA, 'content-type': 'text/plain' },
+        headers: withKey({ ...adminA, 'content-type': 'text/plain' }, KEY_1),
         body: JSON.stringify(validCreateBody),
       }),
       400,
@@ -422,7 +439,7 @@ describe('clients routes', () => {
     await expectApiError(
       await app.request('/api/clients', {
         method: 'POST',
-        headers: adminA,
+        headers: withKey(adminA, KEY_2),
         body: JSON.stringify(validCreateBody),
       }),
       400,
@@ -431,7 +448,7 @@ describe('clients routes', () => {
     await expectApiError(
       await app.request(`/api/clients/${CLIENT_A}`, {
         method: 'PATCH',
-        headers: { ...adminA, 'content-type': 'text/plain' },
+        headers: withKey({ ...adminA, 'content-type': 'text/plain' }, KEY_3),
         body: JSON.stringify(validUpdateBody),
       }),
       400,
@@ -440,7 +457,7 @@ describe('clients routes', () => {
     await expectApiError(
       await app.request(`/api/clients/${CLIENT_A}`, {
         method: 'PATCH',
-        headers: adminA,
+        headers: withKey(adminA, KEY_4),
         body: JSON.stringify(validUpdateBody),
       }),
       400,
@@ -492,7 +509,7 @@ describe('clients routes', () => {
     await expectApiError(
       await app.request(`/api/clients/${CLIENT_B}`, {
         method: 'PATCH',
-        headers: { ...adminA, 'content-type': 'application/json' },
+        headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_1),
         body: JSON.stringify(validUpdateBody),
       }),
       404,
@@ -501,7 +518,7 @@ describe('clients routes', () => {
     await expectApiError(
       await app.request(`/api/clients/${CLIENT_B}?version=2`, {
         method: 'DELETE',
-        headers: adminA,
+        headers: withKey(adminA, KEY_2),
       }),
       404,
       'NOT_FOUND',
@@ -521,7 +538,7 @@ describe('clients routes', () => {
     await expectApiError(
       await app.request(`/api/clients/${CLIENT_A}`, {
         method: 'DELETE',
-        headers: adminA,
+        headers: withKey(adminA, KEY_1),
       }),
       400,
       'INVALID_ARGUMENT',
@@ -529,7 +546,7 @@ describe('clients routes', () => {
     await expectApiError(
       await app.request(`/api/clients/${CLIENT_A}?version=0`, {
         method: 'DELETE',
-        headers: adminA,
+        headers: withKey(adminA, KEY_2),
       }),
       400,
       'INVALID_ARGUMENT',
@@ -537,7 +554,7 @@ describe('clients routes', () => {
     await expectApiError(
       await app.request(`/api/clients/${CLIENT_A}?version=abc`, {
         method: 'DELETE',
-        headers: adminA,
+        headers: withKey(adminA, KEY_3),
       }),
       400,
       'INVALID_ARGUMENT',
@@ -550,7 +567,7 @@ describe('clients routes', () => {
     const app = newTestApp(newMemoryContainer(seed));
     const createdRes = await app.request('/api/clients', {
       method: 'POST',
-      headers: { ...accountingA, 'content-type': 'application/json' },
+      headers: withKey({ ...accountingA, 'content-type': 'application/json' }, KEY_1),
       body: JSON.stringify(validCreateBody),
     });
     expect(createdRes.status).toBe(201);
@@ -560,7 +577,7 @@ describe('clients routes', () => {
 
     const updatedRes = await app.request(`/api/clients/${CLIENT_A}`, {
       method: 'PATCH',
-      headers: { ...accountingA, 'content-type': 'application/json' },
+      headers: withKey({ ...accountingA, 'content-type': 'application/json' }, KEY_2),
       body: JSON.stringify(validUpdateBody),
     });
     expect(updatedRes.status).toBe(200);
@@ -570,7 +587,7 @@ describe('clients routes', () => {
 
     const deletedRes = await app.request(`/api/clients/${CLIENT_PERCENT}?version=1`, {
       method: 'DELETE',
-      headers: accountingA,
+      headers: withKey(accountingA, KEY_3),
     });
     expect(deletedRes.status).toBe(200);
     expect(
@@ -579,5 +596,237 @@ describe('clients routes', () => {
       id: CLIENT_PERCENT,
       deleted: true,
     });
+  });
+
+  it('enforces Idempotency-Key after auth/role checks and rejects missing or malformed keys', async () => {
+    const app = newTestApp(newMemoryContainer(seed));
+
+    await expectApiError(
+      await app.request('/api/clients', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(validCreateBody),
+      }),
+      401,
+      'UNAUTHENTICATED',
+    );
+    await expectApiError(
+      await app.request('/api/clients', {
+        method: 'POST',
+        headers: { ...viewerA, 'content-type': 'application/json' },
+        body: JSON.stringify(validCreateBody),
+      }),
+      403,
+      'PERMISSION_DENIED',
+    );
+    await expectApiError(
+      await app.request('/api/clients', {
+        method: 'POST',
+        headers: { ...adminA, 'content-type': 'application/json' },
+        body: JSON.stringify(validCreateBody),
+      }),
+      400,
+      'INVALID_ARGUMENT',
+    );
+    await expectApiError(
+      await app.request('/api/clients', {
+        method: 'POST',
+        headers: withKey({ ...adminA, 'content-type': 'application/json' }, 'bad key!'),
+        body: JSON.stringify(validCreateBody),
+      }),
+      400,
+      'INVALID_ARGUMENT',
+    );
+    await expectApiError(
+      await app.request('/api/clients', {
+        method: 'POST',
+        headers: withKey({ ...adminA, 'content-type': 'application/json' }, 'a'.repeat(129)),
+        body: JSON.stringify(validCreateBody),
+      }),
+      400,
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  it('replays POST, PATCH, and DELETE responses with x-replayed header and executes mutations once', async () => {
+    const app = newTestApp(newMemoryContainer(seed));
+    const before = await readClientList(app);
+
+    const firstCreate = await app.request('/api/clients', {
+      method: 'POST',
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_5),
+      body: JSON.stringify(validCreateBody),
+    });
+    expect(firstCreate.status).toBe(201);
+    const firstCreateBody = validateZodSchema(
+      ClientDtoSchema,
+      await firstCreate.json(),
+    )._unsafeUnwrap();
+
+    const replayCreate = await app.request('/api/clients', {
+      method: 'POST',
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_5),
+      body: JSON.stringify(validCreateBody),
+    });
+    expect(replayCreate.status).toBe(201);
+    expect(replayCreate.headers.get(IDEMPOTENCY_REPLAYED_HEADER)).toBe('true');
+    expect(validateZodSchema(ClientDtoSchema, await replayCreate.json())._unsafeUnwrap()).toEqual(
+      firstCreateBody,
+    );
+    expect((await readClientList(app)).pagination.total).toBe(before.pagination.total + 1);
+
+    const firstPatch = await app.request(`/api/clients/${CLIENT_PERCENT}`, {
+      method: 'PATCH',
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_9),
+      body: JSON.stringify(validUpdateBody),
+    });
+    expect(firstPatch.status).toBe(200);
+    const firstPatchBody = validateZodSchema(
+      ClientDtoSchema,
+      await firstPatch.json(),
+    )._unsafeUnwrap();
+    expect(firstPatchBody.version).toBe(2);
+
+    const replayPatch = await app.request(`/api/clients/${CLIENT_PERCENT}`, {
+      method: 'PATCH',
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_9),
+      body: JSON.stringify(validUpdateBody),
+    });
+    expect(replayPatch.status).toBe(200);
+    expect(replayPatch.headers.get(IDEMPOTENCY_REPLAYED_HEADER)).toBe('true');
+    expect(validateZodSchema(ClientDtoSchema, await replayPatch.json())._unsafeUnwrap()).toEqual(
+      firstPatchBody,
+    );
+    expect((await readClient(app, CLIENT_PERCENT)).version).toBe(2);
+
+    const firstDelete = await app.request(`/api/clients/${CLIENT_A}?version=1`, {
+      method: 'DELETE',
+      headers: withKey(adminA, KEY_6),
+    });
+    expect(firstDelete.status).toBe(200);
+    const firstDeleteBody = validateZodSchema(
+      DeleteClientResponseSchema,
+      await firstDelete.json(),
+    )._unsafeUnwrap();
+
+    const replayDelete = await app.request(`/api/clients/${CLIENT_A}?version=1`, {
+      method: 'DELETE',
+      headers: withKey(adminA, KEY_6),
+    });
+    expect(replayDelete.status).toBe(200);
+    expect(replayDelete.headers.get(IDEMPOTENCY_REPLAYED_HEADER)).toBe('true');
+    expect(
+      validateZodSchema(DeleteClientResponseSchema, await replayDelete.json())._unsafeUnwrap(),
+    ).toEqual(firstDeleteBody);
+  });
+
+  it('returns 409 ABORTED on concurrent in-flight duplicate keys and on optimistic-lock races', async () => {
+    const base = newMemoryContainer(seed);
+    const enteredCreate = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const tracker = { createCalls: 0 };
+    const gatedContainer: AppContainer = {
+      ...base,
+      clientRepository: {
+        ...base.clientRepository,
+        create: (ctx, input) => {
+          tracker.createCalls += 1;
+          enteredCreate.resolve();
+          return ResultAsync.fromSafePromise(gate.promise).andThen(() =>
+            base.clientRepository.create(ctx, input),
+          );
+        },
+      },
+    };
+    const app = newTestApp(gatedContainer);
+
+    const createOnePromise = app.request('/api/clients', {
+      method: 'POST',
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_7),
+      body: JSON.stringify(validCreateBody),
+    });
+    await enteredCreate.promise;
+    const createTwoResponse = await app.request('/api/clients', {
+      method: 'POST',
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_7),
+      body: JSON.stringify(validCreateBody),
+    });
+    await expectApiError(createTwoResponse, 409, 'ABORTED');
+    gate.resolve();
+
+    const createOneResponse = await createOnePromise;
+    expect(createOneResponse.status).toBe(201);
+    expect(tracker.createCalls).toBe(1);
+
+    const patchResponses = await Promise.all([
+      app.request(`/api/clients/${CLIENT_A}`, {
+        method: 'PATCH',
+        headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_1),
+        body: JSON.stringify(validUpdateBody),
+      }),
+      app.request(`/api/clients/${CLIENT_A}`, {
+        method: 'PATCH',
+        headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_2),
+        body: JSON.stringify({ ...validUpdateBody, companyName: '株式会社別名' }),
+      }),
+    ]);
+    expect(patchResponses.map((r) => r.status).toSorted()).toEqual([200, 409]);
+    const versionConflict = patchResponses.find((r) => r.status === 409);
+    expect(versionConflict).toBeDefined();
+    if (versionConflict !== undefined) {
+      await expectApiError(versionConflict, 409, 'ABORTED');
+    }
+  });
+
+  it('rejects payload and query mismatches and releases keys on 4xx responses', async () => {
+    const app = newTestApp(newMemoryContainer(seed));
+
+    const created = await app.request('/api/clients', {
+      method: 'POST',
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_5),
+      body: JSON.stringify(validCreateBody),
+    });
+    expect(created.status).toBe(201);
+
+    await expectApiError(
+      await app.request('/api/clients', {
+        method: 'POST',
+        headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_5),
+        body: JSON.stringify({ ...validCreateBody, companyName: '株式会社別会社' }),
+      }),
+      400,
+      'INVALID_ARGUMENT',
+    );
+
+    const deleted = await app.request(`/api/clients/${CLIENT_A}?version=1`, {
+      method: 'DELETE',
+      headers: withKey(adminA, KEY_6),
+    });
+    expect(deleted.status).toBe(200);
+
+    await expectApiError(
+      await app.request(`/api/clients/${CLIENT_A}?version=2`, {
+        method: 'DELETE',
+        headers: withKey(adminA, KEY_6),
+      }),
+      400,
+      'INVALID_ARGUMENT',
+    );
+
+    await expectApiError(
+      await app.request('/api/clients', {
+        method: 'POST',
+        headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_8),
+        body: JSON.stringify({ ...validCreateBody, companyName: '' }),
+      }),
+      400,
+      'INVALID_ARGUMENT',
+    );
+    const retryAfterInvalid = await app.request('/api/clients', {
+      method: 'POST',
+      headers: withKey({ ...adminA, 'content-type': 'application/json' }, KEY_8),
+      body: JSON.stringify(validCreateBody),
+    });
+    expect(retryAfterInvalid.status).toBe(201);
   });
 });

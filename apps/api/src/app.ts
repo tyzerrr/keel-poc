@@ -6,10 +6,11 @@ import { registerSystemRoutes } from './adapter/presentation/routes/system.ts';
 import type { CreateAppOptions } from './app.type.ts';
 
 export const createApp = (options: CreateAppOptions): KeelApp<Role> => {
-  const app = createKeelApp<Role>(
-    options.authMiddleware === undefined ? undefined : { authMiddleware: options.authMiddleware },
-  );
   const container = options.container ?? createUnavailableAppContainer();
+  const app = createKeelApp<Role>({
+    ...(options.authMiddleware === undefined ? {} : { authMiddleware: options.authMiddleware }),
+    idempotencyStore: container.idempotencyStore,
+  });
 
   registerSystemRoutes(app, options.runId);
   registerClientRoutes(app, container);
